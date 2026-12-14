@@ -21,15 +21,15 @@ A modern Apple iOS OLED Dark & Light frosted-glass theme paired with a lightweig
 Clone or copy GlassWrt to your OpenWrt router and run `install.sh`:
 
 ```sh
-git clone <YOUR_REPO_URL> luci-theme-glasswrt
-cd luci-theme-glasswrt
+git clone https://github.com/abhii-0510/GlassWrt.git
+cd GlassWrt
 sh install.sh
 ```
 
 Or copy from a computer via `tar` + `ssh`:
 
 ```sh
-tar -cf - -C luci-theme-glasswrt . | ssh root@192.168.1.1 "mkdir -p /tmp/glasswrt && tar -xf - -C /tmp/glasswrt && sh /tmp/glasswrt/install.sh && rm -rf /tmp/glasswrt"
+tar -cf - -C GlassWrt . | ssh root@192.168.1.1 "mkdir -p /tmp/glasswrt && tar -xf - -C /tmp/glasswrt && sh /tmp/glasswrt/install.sh && rm -rf /tmp/glasswrt"
 ```
 
 After installation, hard-refresh your browser (`Ctrl+Shift+R`).

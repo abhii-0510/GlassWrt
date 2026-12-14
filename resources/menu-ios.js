@@ -1,0 +1,333 @@
+'use strict';
+'require baseclass';
+'require rpc';
+'require ui';
+
+const callHeaderTelemetry = rpc.declare({ object: 'luci.ios', method: 'telemetry', expect: {} });
+
+function fmtHdrRate(bps) {
+	const m = (bps * 8) / 1e6;
+	if (m >= 100) return `${m.toFixed(0)}M`;
+	if (m >= 0.1) return `${m.toFixed(1)}M`;
+	const k = (bps * 8) / 1e3;
+	return k >= 1 ? `${Math.round(k)}k` : '0.0M';
+}
+
+return baseclass.extend({
+	_prevTel: null,
+
+	__init__() {
+		this.bindMobileDrawer();
+		this.ensureRefreshIndicator();
+		this.mountHeaderTools();
+		this.enhanceWanIcons();
+		ui.menu.load().then((tree) => this.render(tree));
+	},
+
+	mountHeaderTools() {
+		const box = document.getElementById('indicators');
+		if (!box) return;
+
+		if (!box.querySelector('.ios-hdr-speed')) {
+			const pill = E('a', {
+				href: L.url('admin/ios/graphs'),
+				class: 'ios-hdr-speed',
+				title: _('Live WAN throughput — open Traffic & Graphs')
+			}, [
+				E('span', { class: 'ios-hdr-speed-dot' }),
+				E('span', { class: 'ios-hdr-dl' }, ['↓ --']),
+				E('span', { class: 'ios-hdr-sep' }, ['/']),
+				E('span', { class: 'ios-hdr-ul' }, ['↑ --'])
+			]);
+			box.prepend(pill);
+
+			const dlEl = pill.querySelector('.ios-hdr-dl');
+			const ulEl = pill.querySelector('.ios-hdr-ul');
+			let lastPub = 0;
+			let inflight = false;
+
+			const applyTel = (tel) => {
+				if (!tel) return;
+				lastPub = Date.now();
+				const wanIf = tel.default_wan_iface || 'br-lan';
+				const cur = tel.net?.[wanIf];
+				if (this._prevTel && cur && this._prevTel.cur) {
+					const dt = Math.max(0.5, ((tel.ts || 0) - (this._prevTel.ts || 0)) / 1000 || 2.5);
+					const dlBps = Math.max(0, (cur.rx_bytes - this._prevTel.cur.rx_bytes) / dt);
+					const ulBps = Math.max(0, (cur.tx_bytes - this._prevTel.cur.tx_bytes) / dt);
+					if (dlEl) dlEl.textContent = `↓ ${fmtHdrRate(dlBps)}`;
+					if (ulEl) ulEl.textContent = `↑ ${fmtHdrRate(ulBps)}`;
+					pill.classList.toggle('is-active', dlBps + ulBps > 4096);
+				}
+				this._prevTel = { ts: tel.ts, cur };
+			};
+			window.__iosPublishTelemetry = applyTel;
+
+			const pollSpeed = () => {
+				if (document.hidden || inflight) return;
+				if (Date.now() - lastPub < 3200) return;
+				inflight = true;
+				callHeaderTelemetry().then((tel) => {
+					inflight = false;
+					applyTel(tel);
+				}).catch(() => { inflight = false; });
+			};
+			const page = document.body?.dataset?.page || '';
+			if (page !== 'admin-ios-overview' && page !== 'admin-ios-graphs')
+				pollSpeed();
+			window.setInterval(pollSpeed, 3500);
+		}
+	},
+
+	enhanceWanIcons() {
+		const page = document.body?.dataset?.page || '';
+		if (page !== 'admin-network-network' && page !== 'admin-status-overview') return;
+		const applyWanIcons = () => {
+			document.querySelectorAll('.ifacebox').forEach((box) => {
+				const headTxt = (box.querySelector('.ifacebox-head')?.textContent || '').trim().toLowerCase();
+				const body = box.querySelector('.ifacebox-body');
+				if (!body) return;
+				const img = body.querySelector('img');
+				if (!img) return;
+				if (headTxt === 'wan' || headTxt === 'wan6' || headTxt.includes('ipv4 upstream') || headTxt.includes('ipv6 upstream')) {
+					const isUp = box.querySelector('.ifacebox-head.active') || !/disabled|not present|not connected/i.test((img.getAttribute('src') || '') + ' ' + body.textContent);
+					const want = '/luci-static/ios/images/' + (isUp ? 'wan.svg' : 'wan_disabled.svg') + '?v=3.3.0';
+					if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+				} else if (headTxt === 'wwan') {
+					const want = '/luci-static/ios/images/wwan.svg?v=3.3.0';
+					if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+				}
+			});
+		};
+		applyWanIcons();
+		const target = document.getElementById('view') || document.body;
+		let scheduled = false;
+		new MutationObserver(() => {
+			if (scheduled) return;
+			scheduled = true;
+			requestAnimationFrame(() => { scheduled = false; applyWanIcons(); });
+		}).observe(target, { childList: true, subtree: true });
+	},
+
+	ensureRefreshIndicator() {
+		const box = document.getElementById('indicators');
+		if (!box) return;
+		const syncBtn = () => {
+			if (box.querySelector('[data-indicator="poll-status"]')) {
+				const fb = box.querySelector('[data-indicator="ios-refresh"]');
+				if (fb) fb.remove();
+				return;
+			}
+			if (!box.querySelector('[data-indicator="ios-refresh"]')) {
+				const btn = E('button', {
+					type: 'button',
+					class: 'is-active',
+					'data-indicator': 'ios-refresh',
+					title: _('Refresh page'),
+					'aria-label': _('Refresh page')
+				});
+				btn.addEventListener('click', () => window.location.reload());
+				box.appendChild(btn);
+			}
+		};
+		syncBtn();
+		setTimeout(syncBtn, 500);
+	},
+
+	highlightQuickDock() {
+		const page = document.body?.dataset?.page || '';
+		document.querySelectorAll('#ios-quick-dock .ios-dock-pill').forEach((pill) => {
+			const match = pill.dataset.match || '';
+			const active = match && (page === match || page.indexOf(match) === 0);
+			pill.classList.toggle('active', active);
+		});
+	},
+
+	bindMobileDrawer() {
+		const drawer = document.getElementById('ios-mobile-drawer');
+		const toggle = document.getElementById('ios-mobile-toggle');
+		const closeBtn = document.getElementById('ios-mobile-close');
+		const backdrop = document.getElementById('ios-mobile-backdrop');
+		if (!drawer || !toggle) return;
+
+		const setOpen = (open) => {
+			drawer.classList.toggle('open', open);
+			drawer.setAttribute('aria-hidden', String(!open));
+			toggle.setAttribute('aria-expanded', String(open));
+			document.body.style.overflow = open ? 'hidden' : '';
+		};
+
+		toggle.addEventListener('click', () => setOpen(!drawer.classList.contains('open')));
+		closeBtn?.addEventListener('click', () => setOpen(false));
+		backdrop?.addEventListener('click', () => setOpen(false));
+		document.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Escape') {
+				setOpen(false);
+				document.querySelectorAll('#topmenu > li.open').forEach((el) => el.classList.remove('open'));
+			}
+		});
+	},
+
+	render(tree) {
+		let node = tree;
+		let url = '';
+
+		this.renderModeMenu(tree);
+
+		if (L.env.dispatchpath.length >= 3) {
+			for (let i = 0; i < 3 && node; i++) {
+				node = node.children[L.env.dispatchpath[i]];
+				url = url + (url ? '/' : '') + L.env.dispatchpath[i];
+			}
+			if (node)
+				this.renderTabMenu(node, url);
+		}
+	},
+
+	renderTabMenu(tree, url, level) {
+		const container = document.querySelector('#tabmenu');
+		if (!container) return E([]);
+
+		const ul = E('ul', { 'class': 'tabs' });
+		const children = ui.menu.getChildren(tree);
+		let activeNode = null;
+
+		children.forEach((child) => {
+			const isActive = (L.env.dispatchpath[3 + (level || 0)] == child.name);
+			const activeClass = isActive ? ' active' : '';
+			const className = 'tabmenu-item-%s%s'.format(child.name, activeClass);
+			ul.appendChild(E('li', { 'class': className }, [
+				E('a', { 'href': L.url(url, child.name) }, [_(child.title)])
+			]));
+			if (isActive) activeNode = child;
+		});
+
+		if (ul.children.length === 0)
+			return E([]);
+
+		container.appendChild(ul);
+		container.style.display = '';
+
+		if (activeNode)
+			this.renderTabMenu(activeNode, url + '/' + activeNode.name, (level || 0) + 1);
+
+		return ul;
+	},
+
+	renderMainMenu(tree, url, level) {
+		const ul = level ? E('ul', { 'class': 'dropdown-menu' }) : document.querySelector('#topmenu');
+		if (!ul) return E([]);
+
+		const children = ui.menu.getChildren(tree);
+		if (children.length === 0 || level > 1)
+			return E([]);
+
+		children.forEach((child, idx) => {
+			const submenu = this.renderMainMenu(child, url + '/' + child.name, (level || 0) + 1);
+			const hasSub = !!submenu.firstElementChild;
+			const isActive = L.env.dispatchpath[1 + (level || 0)] === child.name;
+			const subclass = (!level && hasSub ? 'dropdown' : '') + (isActive ? ' active' : '');
+			const linkurl = hasSub ? '#' : L.url(url, child.name);
+
+			const link = E('a', {
+				'class': (!level && hasSub) ? 'menu' : '',
+				'href': linkurl
+			}, [_(child.title)]);
+
+			if (!level && hasSub) {
+				link.addEventListener('click', (ev) => {
+					ev.preventDefault();
+					const li = link.parentNode;
+					const wasOpen = li.classList.contains('open');
+					document.querySelectorAll('#topmenu > li.open').forEach((el) => el.classList.remove('open'));
+					if (!wasOpen) li.classList.add('open');
+				});
+			}
+
+			const li = E('li', { 'class': subclass.trim() }, [link, submenu]);
+			if (!level && hasSub && window.matchMedia?.('(hover: hover)')?.matches) {
+				let hoverClose = null;
+				li.addEventListener('mouseenter', () => {
+					clearTimeout(hoverClose);
+					document.querySelectorAll('#topmenu > li.open').forEach((el) => {
+						if (el !== li) el.classList.remove('open');
+					});
+					li.classList.add('open');
+				});
+				li.addEventListener('mouseleave', () => {
+					hoverClose = setTimeout(() => li.classList.remove('open'), 150);
+				});
+			}
+			ul.appendChild(li);
+		});
+
+		if (!level) {
+			ul.style.display = '';
+			document.addEventListener('click', (ev) => {
+				if (!ul.contains(ev.target))
+					document.querySelectorAll('#topmenu > li.open').forEach((el) => el.classList.remove('open'));
+			});
+			this.renderMobileNav(tree, url);
+		}
+
+		return ul;
+	},
+
+	renderMobileNav(tree, baseUrl) {
+		const mobileList = document.getElementById('ios-mobile-nav');
+		if (!mobileList) return;
+		mobileList.innerHTML = '';
+
+		const groups = ui.menu.getChildren(tree);
+		groups.forEach((group) => {
+			const children = ui.menu.getChildren(group);
+			if (!children.length) {
+				const active = L.env.dispatchpath[1] === group.name;
+				mobileList.appendChild(E('li', {}, [
+					E('ul', { 'class': 'ios-mobile-sub' }, [
+						E('li', { 'class': active ? 'active' : '' }, [
+							E('a', { 'href': L.url(baseUrl, group.name) }, [_(group.title)])
+						])
+					])
+				]));
+				return;
+			}
+
+			const subUl = E('ul', { 'class': 'ios-mobile-sub' });
+			children.forEach((child) => {
+				const active = L.env.dispatchpath[1] === group.name && L.env.dispatchpath[2] === child.name;
+				subUl.appendChild(E('li', { 'class': active ? 'active' : '' }, [
+					E('a', { 'href': L.url(baseUrl, group.name, child.name) }, [_(child.title)])
+				]));
+			});
+
+			mobileList.appendChild(E('li', {}, [
+				E('div', { 'class': 'ios-mobile-group-label' }, [_(group.title)]),
+				subUl
+			]));
+		});
+	},
+
+	renderModeMenu(tree) {
+		const ul = document.querySelector('#modemenu');
+		const children = ui.menu.getChildren(tree);
+
+		children.forEach((child, index) => {
+			const isActive = L.env.requestpath.length
+				? child.name === L.env.requestpath[0]
+				: index === 0;
+
+			if (ul) {
+				ul.appendChild(E('li', { 'class': isActive ? 'active' : '' }, [
+					E('a', { 'href': L.url(child.name) }, [_(child.title)])
+				]));
+			}
+
+			if (isActive)
+				this.renderMainMenu(child, child.name);
+		});
+
+		if (ul && ul.children.length > 1)
+			ul.style.display = '';
+	}
+});

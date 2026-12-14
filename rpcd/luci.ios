@@ -1,0 +1,751 @@
+'use strict';
+
+import { readfile, writefile, popen, lsdir, access } from 'fs';
+import { cursor } from 'uci';
+
+function nowMs() {
+	const c = clock(true);
+	return c[0] * 1000 + int(c[1] / 1000000);
+}
+
+function readNum(path) {
+	const raw = readfile(path);
+	return raw != null ? +trim(raw) : null;
+}
+
+function fetchJson(url, postBody) {
+	let cmd = 'uclient-fetch -qO- -T 2 ';
+	if (postBody != null) {
+		const tmp = '/tmp/.ios_post.json';
+		writefile(tmp, postBody);
+		cmd += `--header='Content-Type: application/json' --post-file=${tmp} `;
+	}
+	cmd += `'${url}' 2>/dev/null`;
+	const p = popen(cmd, 'r');
+	if (!p) return null;
+	const out = p.read('all');
+	p.close();
+	if (!out || !length(trim(out))) return null;
+	try {
+		return json(out);
+	} catch (e) {
+		return { ok: true, raw: trim(out) };
+	}
+}
+
+function parseProcStat() {
+	const cpus = {};
+	for (let line in split(readfile('/proc/stat') ?? '', '\n')) {
+		if (substr(line, 0, 3) != 'cpu') break;
+		const f = split(trim(line), /[ \t]+/);
+		if (length(f) >= 5)
+			cpus[f[0]] = map(slice(f, 1, 9), v => +v);
+	}
+	return cpus;
+}
+
+function parseMemInfo() {
+	const text = readfile('/proc/meminfo') ?? '';
+	const getKb = (name) => {
+		const m = match(text, regexp(`${name}:[ \t]+([0-9]+)[ \t]+kB`));
+		return m ? +m[1] * 1024 : 0;
+	};
+	const total = getKb('MemTotal');
+	const memFree = getKb('MemFree');
+	const cached = getKb('Cached');
+	const buffers = getKb('Buffers');
+	const reclaimable = getKb('SReclaimable');
+	const freePlusCache = memFree + buffers + cached + reclaimable;
+	const used = total > freePlusCache ? total - freePlusCache : 0;
+	return {
+		total,
+		available: freePlusCache,
+		used,
+		cached,
+		buffers
+	};
+}
+
+function parseThermal() {
+	const zones = [];
+	for (let name in (lsdir('/sys/class/thermal') ?? [])) {
+		if (index(name, 'thermal_zone') != 0) continue;
+		const t = readNum(`/sys/class/thermal/${name}/temp`);
+		const type = trim(readfile(`/sys/class/thermal/${name}/type`) ?? name);
+		if (t != null) {
+			push(zones, {
+				zone: name,
+				type,
+				celsius: +sprintf('%.1f', t > 1000 ? (t / 1000.0) : t)
+			});
+		}
+	}
+	return zones;
+}
+
+function getDefaultWanIface() {
+	let bestIface = null;
+	let bestMetric = 999999999;
+	for (let line in slice(split(readfile('/proc/net/route') ?? '', '\n'), 1)) {
+		const f = split(trim(line), /[ \t]+/);
+		if (length(f) >= 7 && f[1] == '00000000') {
+			const m = +f[6];
+			if (m < bestMetric) {
+				bestMetric = m;
+				bestIface = f[0];
+			}
+		}
+	}
+	return bestIface;
+}
+
+function parsePortsAndNet() {
+	const net = {};
+	for (let line in slice(split(readfile('/proc/net/dev') ?? '', '\n'), 2)) {
+		const f = split(trim(line), /[: \t]+/);
+		if (length(f) >= 10 && f[0] != 'lo') {
+			net[f[0]] = {
+				rx_bytes: +f[1],
+				rx_packets: +f[2],
+				rx_errs: +f[3],
+				rx_drop: +f[4],
+				tx_bytes: +f[9],
+				tx_packets: +f[10],
+				tx_errs: +f[11],
+				tx_drop: +f[12]
+			};
+		}
+	}
+
+	const defWan = getDefaultWanIface();
+	const ports = [];
+	const candidates = ['wan', 'lan1', 'lan2', 'lan3', 'lan4', 'br-lan'];
+	if (defWan && !(defWan in candidates))
+		push(candidates, defWan);
+
+	for (let p in candidates) {
+		if (!access(`/sys/class/net/${p}`)) continue;
+		const state = trim(readfile(`/sys/class/net/${p}/operstate`) ?? 'unknown');
+		const spd = readNum(`/sys/class/net/${p}/speed`);
+		push(ports, {
+			name: p,
+			state,
+			up: state == 'up',
+			speed: (spd != null && spd > 0) ? spd : null,
+			stats: net[p] ?? null
+		});
+	}
+
+	return { net, ports, default_wan_iface: defWan };
+}
+
+function pingHost(host, family) {
+	if (!match(host, /^[a-zA-Z0-9.:-]+$/))
+		return { host, ok: false, error: 'invalid host' };
+	const flag = (family == '6') ? '-6' : (family == '4' ? '-4' : '');
+	const p = popen(`ping ${flag} -c 3 -W 1 -q '${host}' 2>&1`, 'r');
+	if (!p) return { host, ok: false };
+	const out = p.read('all') ?? '';
+	p.close();
+	const lossM = match(out, /([0-9]+)%[ \t]+packet loss/);
+	const rttM = match(out, /(round-trip|rtt)[^=]*=[ \t]*([0-9.]+)\/([0-9.]+)\/([0-9.]+)/);
+	return {
+		host,
+		ok: !!rttM,
+		loss: lossM ? +lossM[1] : 100,
+		min_ms: rttM ? +rttM[2] : null,
+		avg_ms: rttM ? +rttM[3] : null,
+		max_ms: rttM ? +rttM[4] : null,
+		jitter_ms: rttM ? +sprintf('%.1f', (+rttM[4] - +rttM[2]) / 2.0) : null
+	};
+}
+
+const HISTORY_FILE = '/tmp/ios-speedtest-history.json';
+const HOTSPOTS_FILE = '/etc/ios-hotspots.json';
+
+function loadHotspots() {
+	const raw = readfile(HOTSPOTS_FILE);
+	if (!raw) return [];
+	try {
+		const parsed = json(raw);
+		return type(parsed) == 'array' ? parsed : [];
+	} catch (e) {
+		return [];
+	}
+}
+
+function saveHotspots(list) {
+	writefile(HOTSPOTS_FILE, sprintf('%J', list));
+}
+
+function loadSpeedHistory() {
+	const raw = readfile(HISTORY_FILE);
+	if (!raw) return [];
+	try {
+		const parsed = json(raw);
+		return type(parsed) == 'array' ? parsed : [];
+	} catch (e) {
+		return [];
+	}
+}
+
+function runDownloadProbe(family) {
+	const flag = (family == '6') ? '-6' : '-4';
+	const bytes = 8000000;
+	const url = `http://speed.cloudflare.com/__down?bytes=${bytes}`;
+	const t0 = nowMs();
+	const p = popen(`uclient-fetch ${flag} -U "Mozilla/5.0" -qO /dev/null -T 10 '${url}' 2>&1; echo "RC:$?"`, 'r');
+	const out = p ? p.read('all') : '';
+	if (p) p.close();
+	const t1 = nowMs();
+	const rcM = match(out ?? '', /RC:([0-9]+)/);
+	const rc = rcM ? +rcM[1] : 1;
+	const elapsedSec = (t1 - t0) / 1000.0;
+	const safeSec = elapsedSec < 0.05 ? 0.05 : elapsedSec;
+	if (rc != 0)
+		return { ok: false, family, error: 'unreachable' };
+	const mbps = +sprintf('%.1f', (bytes * 8) / safeSec / 1000000.0);
+	return {
+		ok: true,
+		family,
+		mbps,
+		elapsed_ms: t1 - t0,
+		bytes
+	};
+}
+
+function runUploadProbe(family) {
+	const flag = (family == '6') ? '-6' : '-4';
+	const bytes = 2097152; // 2 MB upload probe
+	const tmp = '/tmp/.ios_up.bin';
+	const url = 'http://speed.cloudflare.com/__up';
+	const gen = popen(`dd if=/dev/zero bs=1024 count=2048 of=${tmp} 2>/dev/null`, 'r');
+	if (gen) gen.close();
+	const t0 = nowMs();
+	const p = popen(`uclient-fetch ${flag} -U "Mozilla/5.0" -qO /dev/null -T 10 --post-file=${tmp} '${url}' 2>&1; echo "RC:$?"`, 'r');
+	const out = p ? p.read('all') : '';
+	if (p) p.close();
+	const rm = popen(`rm -f ${tmp}`, 'r');
+	if (rm) rm.close();
+	const t1 = nowMs();
+	const rcM = match(out ?? '', /RC:([0-9]+)/);
+	const rc = rcM ? +rcM[1] : 1;
+	const elapsedSec = (t1 - t0) / 1000.0;
+	const safeSec = elapsedSec < 0.05 ? 0.05 : elapsedSec;
+	if (rc != 0)
+		return { ok: false, family, error: 'unreachable' };
+	const mbps = +sprintf('%.1f', (bytes * 8) / safeSec / 1000000.0);
+	return {
+		ok: true,
+		family,
+		mbps,
+		elapsed_ms: t1 - t0,
+		bytes
+	};
+}
+
+function getWifiClients() {
+	const radios = [];
+	const clients = [];
+
+	for (let dev in (lsdir('/sys/class/net') ?? [])) {
+		if (!match(dev, /^phy[0-9]+-ap[0-9]+$/)) continue;
+		const pInfo = popen(`iwinfo '${dev}' info 2>/dev/null`, 'r');
+		const infoTxt = pInfo ? pInfo.read('all') : '';
+		if (pInfo) pInfo.close();
+		if (!infoTxt || !match(infoTxt, /Mode:[ \t]*Master/)) continue;
+
+		const ssidM = match(infoTxt, /ESSID:[ \t]*"([^"]*)"/);
+		const chM = match(infoTxt, /Channel:[ \t]*([0-9]+)[ \t]*\(([0-9.]+)[ \t]*GHz\)/);
+		const brM = match(infoTxt, /Bit Rate:[ \t]*([0-9.]+)[ \t]*MBit\/s/);
+		const freq = chM ? +chM[2] : 0;
+		const band = freq >= 4.9 ? '5 GHz' : (freq >= 2.3 ? '2.4 GHz' : 'Wi-Fi');
+		const ssid = ssidM ? ssidM[1] : dev;
+		const channel = chM ? +chM[1] : null;
+		const bitrate = brM ? int(+brM[1]) : null;
+
+		const pAssoc = popen(`iwinfo '${dev}' assoclist 2>/dev/null`, 'r');
+		const assocTxt = pAssoc ? pAssoc.read('all') : '';
+		if (pAssoc) pAssoc.close();
+
+		let count = 0;
+		let curr = null;
+		for (let line in split(assocTxt ?? '', '\n')) {
+			const macM = match(line, /^([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})[ \t]+([-0-9]+)[ \t]*dBm[ \t]*\/[ \t]*([-0-9]+)[ \t]*dBm/);
+			if (macM) {
+				if (curr) push(clients, curr);
+				count++;
+				curr = {
+					mac: uc(macM[1]),
+					device: dev,
+					ssid,
+					band,
+					channel,
+					signal: +macM[3],
+					noise: +macM[4],
+					rx_rate: null,
+					tx_rate: null
+				};
+				continue;
+			}
+			if (curr) {
+				const rxM = match(line, /^[ \t]*RX:[ \t]*([0-9.]+)[ \t]*MBit\/s/);
+				const txM = match(line, /^[ \t]*TX:[ \t]*([0-9.]+)[ \t]*MBit\/s/);
+				if (rxM) curr.rx_rate = int(+rxM[1]);
+				if (txM) curr.tx_rate = int(+txM[1]);
+			}
+		}
+		if (curr) push(clients, curr);
+
+		push(radios, {
+			device: dev,
+			ssid,
+			band,
+			channel,
+			frequency: freq,
+			bitrate,
+			clients: count
+		});
+	}
+
+	return { radios, clients };
+}
+
+function getAdguardBase() {
+	let lanIp = '';
+	try {
+		const u = cursor();
+		const rawIp = u.get('network', 'lan', 'ipaddr');
+		lanIp = '' + ((type(rawIp) == 'array' ? rawIp[0] : rawIp) || '');
+		const sl = index(lanIp, '/');
+		if (sl > 0) lanIp = substr(lanIp, 0, sl);
+	} catch (e) {}
+	return length(lanIp) ? `http://${lanIp}:3000` : 'http://127.0.0.1:3000';
+}
+
+const methods = {
+	telemetry: {
+		call: function() {
+			const pn = parsePortsAndNet();
+			const loadRaw = trim(readfile('/proc/loadavg') ?? '');
+			const loadParts = split(loadRaw, /[ \t]+/);
+			const uptimeRaw = trim(readfile('/proc/uptime') ?? '');
+			const uptimeParts = split(uptimeRaw, /[ \t]+/);
+			return {
+				ts: nowMs(),
+				hostname: trim(readfile('/proc/sys/kernel/hostname') ?? 'OpenWrt'),
+				model: trim(readfile('/tmp/sysinfo/model') ?? ''),
+				cpus: parseProcStat(),
+				memory: parseMemInfo(),
+				thermal: parseThermal(),
+				conntrack: {
+					count: readNum('/proc/sys/net/netfilter/nf_conntrack_count') ?? 0,
+					max: readNum('/proc/sys/net/netfilter/nf_conntrack_max') ?? 0
+				},
+				load: slice(loadParts, 0, 3),
+				uptime: uptimeParts[0] ? +uptimeParts[0] : 0,
+				default_wan_iface: pn.default_wan_iface,
+				net: pn.net,
+				ports: pn.ports
+			};
+		}
+	},
+
+	adguard_stats: {
+		call: function() {
+			let useBase = getAdguardBase();
+			let status = fetchJson(`${useBase}/control/status`);
+			if (!status && useBase != 'http://127.0.0.1:3000') {
+				useBase = 'http://127.0.0.1:3000';
+				status = fetchJson(`${useBase}/control/status`);
+			}
+			const stats = status ? fetchJson(`${useBase}/control/stats`) : null;
+			return {
+				reachable: !!status,
+				status: status ?? {},
+				stats: stats ?? {}
+			};
+		}
+	},
+
+	adguard_toggle: {
+		args: { enabled: true },
+		call: function(req) {
+			const enabled = !!req.args?.enabled;
+			const base = getAdguardBase();
+			let status = fetchJson(`${base}/control/status`);
+			const useBase = status ? base : 'http://127.0.0.1:3000';
+			fetchJson(`${useBase}/control/protection`, sprintf('{"enabled":%s}', enabled ? 'true' : 'false'));
+			status = fetchJson(`${useBase}/control/status`);
+			return {
+				ok: !!status,
+				protection_enabled: status?.protection_enabled ?? enabled
+			};
+		}
+	},
+
+	nlbw_stats: {
+		call: function() {
+			if (!access('/usr/sbin/nlbw'))
+				return { available: false, columns: [], data: [] };
+			const p = popen('/usr/sbin/nlbw -c json 2>/dev/null', 'r');
+			if (!p) return { available: false, columns: [], data: [] };
+			const out = p.read('all');
+			p.close();
+			try {
+				const parsed = json(out);
+				return {
+					available: true,
+					columns: parsed?.columns ?? [],
+					data: parsed?.data ?? []
+				};
+			} catch (e) {
+				return { available: false, columns: [], data: [] };
+			}
+		}
+	},
+
+	ping_probe: {
+		args: { targets: ['1.1.1.1', '8.8.8.8'] },
+		call: function(req) {
+			const targets = type(req.args?.targets) == 'array' && length(req.args.targets)
+				? slice(req.args.targets, 0, 5)
+				: ['1.1.1.1', '8.8.8.8'];
+			const results = [];
+			for (let t in targets)
+				push(results, pingHost('' + t, '4'));
+			return { ts: nowMs(), results };
+		}
+	},
+
+	speedtest_history: {
+		call: function() {
+			return { history: loadSpeedHistory() };
+		}
+	},
+
+	speedtest: {
+		args: { mode: 'both' },
+		call: function(req) {
+			const mode = req.args?.mode ?? 'both';
+			const ping4 = pingHost('1.1.1.1', '4');
+			const ping6 = (mode == 'both' || mode == '6') ? pingHost('2606:4700:4700::1111', '6') : { ok: false };
+			const v4 = (mode == 'both' || mode == '4') ? runDownloadProbe('4') : null;
+			const v4Up = (mode == 'both' || mode == '4') ? runUploadProbe('4') : null;
+			const v6 = (mode == 'both' || mode == '6') ? runDownloadProbe('6') : null;
+			const v6Up = (mode == 'both' || mode == '6') ? runUploadProbe('6') : null;
+
+			const entry = {
+				ts: nowMs(),
+				mode,
+				ipv4: v4 ? {
+					mbps: v4.mbps ?? null,
+					up_mbps: v4Up?.mbps ?? null,
+					ok: v4.ok,
+					up_ok: v4Up?.ok ?? false,
+					bytes: (v4.bytes ?? 0) + (v4Up?.bytes ?? 0),
+					ping_ms: ping4.avg_ms,
+					jitter_ms: ping4.jitter_ms
+				} : null,
+				ipv6: v6 ? {
+					mbps: v6.mbps ?? null,
+					up_mbps: v6Up?.mbps ?? null,
+					ok: v6.ok,
+					up_ok: v6Up?.ok ?? false,
+					bytes: (v6.bytes ?? 0) + (v6Up?.bytes ?? 0),
+					ping_ms: ping6.avg_ms,
+					jitter_ms: ping6.jitter_ms
+				} : null
+			};
+
+			let hist = loadSpeedHistory();
+			unshift(hist, entry);
+			if (length(hist) > 15) hist = slice(hist, 0, 15);
+			writefile(HISTORY_FILE, sprintf('%J', hist));
+
+			return { entry, history: hist };
+		}
+	},
+
+	wifi_clients: {
+		call: function() {
+			return getWifiClients();
+		}
+	},
+
+	hotspots_list: {
+		call: function() {
+			const u = cursor();
+			let activeSta = null;
+			u.foreach('wireless', 'wifi-iface', (s) => {
+				if (s.mode == 'sta') {
+					activeSta = {
+						section: s['.name'],
+						device: s.device || 'radio0',
+						ssid: s.ssid || '',
+						key: s.key || '',
+						encryption: s.encryption || 'psk2',
+						disabled: s.disabled == '1'
+					};
+				}
+			});
+			let saved = loadHotspots();
+			if (activeSta && activeSta.ssid && !length(filter(saved, h => h.ssid == activeSta.ssid))) {
+				unshift(saved, { ssid: activeSta.ssid, key: activeSta.key, encryption: activeSta.encryption });
+				saveHotspots(saved);
+			}
+			return { active: activeSta, saved: map(saved, h => ({ ssid: h.ssid, encryption: h.encryption || 'psk2', has_key: !!h.key })) };
+		}
+	},
+
+	hotspot_scan: {
+		call: function() {
+			const u = cursor();
+			let staDev = 'phy0-sta0';
+			u.foreach('wireless', 'wifi-iface', (s) => {
+				if (s.mode == 'sta' && s.ifname) staDev = s.ifname;
+			});
+			if (!access(`/sys/class/net/${staDev}`)) {
+				for (let dev in (lsdir('/sys/class/net') ?? [])) {
+					if (match(dev, /^phy[0-9]+-(sta|ap)[0-9]+$/)) { staDev = dev; break; }
+				}
+			}
+			const parseIwinfoScan = (txt) => {
+				const outNets = [];
+				const seen = {};
+				let cur = null;
+				for (let line in split(txt ?? '', '\n')) {
+					if (match(line, /^[ \t]*Cell [0-9]+ - Address:/)) {
+						if (cur && cur.ssid && !seen[cur.ssid]) {
+							seen[cur.ssid] = true;
+							push(outNets, cur);
+						}
+						cur = { ssid: '', signal: null, encryption: 'WPA2 PSK' };
+						continue;
+					}
+					if (!cur) continue;
+					const es = match(line, /ESSID:[ \t]*"([^"]*)"/);
+					if (es) cur.ssid = es[1];
+					const sg = match(line, /Signal:[ \t]*([-0-9]+)[ \t]*dBm/);
+					if (sg) cur.signal = +sg[1];
+					const en = match(line, /Encryption:[ \t]*(.+)$/);
+					if (en) cur.encryption = trim(en[1]);
+				}
+				if (cur && cur.ssid && !seen[cur.ssid])
+					push(outNets, cur);
+				return outNets;
+			};
+
+			const parseIwDump = (txt) => {
+				const outNets = [];
+				const seen = {};
+				let cur = null;
+				for (let line in split(txt ?? '', '\n')) {
+					if (match(line, /^BSS [0-9a-fA-F:]+/)) {
+						if (cur && cur.ssid && !seen[cur.ssid]) {
+							seen[cur.ssid] = true;
+							push(outNets, cur);
+						}
+						cur = { ssid: '', signal: null, encryption: 'Open' };
+						continue;
+					}
+					if (!cur) continue;
+					const ss = match(line, /^[ \t]*SSID:[ \t]*(.+)$/);
+					if (ss) cur.ssid = trim(ss[1]);
+					const sg = match(line, /^[ \t]*signal:[ \t]*([-0-9]+)/);
+					if (sg) cur.signal = int(+sg[1]);
+					if (match(line, /RSN:|WPA:/)) cur.encryption = 'WPA/WPA2';
+				}
+				if (cur && cur.ssid && !seen[cur.ssid])
+					push(outNets, cur);
+				return outNets;
+			};
+
+			const p = popen(`/usr/bin/iwinfo '${staDev}' scan 2>/dev/null`, 'r');
+			const out = p ? p.read('all') : '';
+			if (p) p.close();
+			let nets = parseIwinfoScan(out);
+
+			if (!length(nets)) {
+				const pd = popen(`/usr/sbin/iw dev '${staDev}' scan dump 2>/dev/null`, 'r');
+				const dumpOut = pd ? pd.read('all') : '';
+				if (pd) pd.close();
+				nets = parseIwDump(dumpOut);
+			}
+			if (!length(nets)) {
+				const ps = popen(`/usr/sbin/iw dev '${staDev}' scan 2>/dev/null`, 'r');
+				const scanOut = ps ? ps.read('all') : '';
+				if (ps) ps.close();
+				nets = parseIwDump(scanOut);
+			}
+
+			sort(nets, (a, b) => (b.signal ?? -100) - (a.signal ?? -100));
+			return { device: staDev, networks: slice(nets, 0, 15) };
+		}
+	},
+
+	hotspot_connect: {
+		args: { ssid: '', key: '', save_only: false },
+		call: function(req) {
+			const ssid = trim('' + (req.args?.ssid || ''));
+			const key = '' + (req.args?.key || '');
+			const saveOnly = !!req.args?.save_only;
+			if (!length(ssid) || length(ssid) > 32)
+				return { ok: false, error: 'Invalid hotspot SSID' };
+
+			let saved = loadHotspots();
+			let existing = filter(saved, h => h.ssid == ssid)[0];
+			const useKey = length(key) ? key : (existing?.key || '');
+			const enc = length(useKey) >= 8 ? 'psk2' : 'none';
+
+			if (length(useKey) > 0 && length(useKey) < 8)
+				return { ok: false, error: 'Password must be at least 8 characters' };
+
+			saved = filter(saved, h => h.ssid != ssid);
+			unshift(saved, { ssid, key: useKey, encryption: enc });
+			if (length(saved) > 10) saved = slice(saved, 0, 10);
+			saveHotspots(saved);
+
+			if (!saveOnly) {
+				const u = cursor();
+				let targetSec = 'wwan';
+				u.foreach('wireless', 'wifi-iface', (s) => {
+					if (s.mode == 'sta') targetSec = s['.name'];
+				});
+				if (!u.get('wireless', targetSec)) {
+					u.set('wireless', targetSec, 'wifi-iface');
+					u.set('wireless', targetSec, 'device', 'radio0');
+					u.set('wireless', targetSec, 'mode', 'sta');
+					u.set('wireless', targetSec, 'network', 'wwan');
+				}
+				u.set('wireless', targetSec, 'ssid', ssid);
+				u.set('wireless', targetSec, 'disabled', '0');
+				if (enc == 'psk2') {
+					u.set('wireless', targetSec, 'encryption', 'psk2');
+					u.set('wireless', targetSec, 'key', useKey);
+				} else {
+					u.set('wireless', targetSec, 'encryption', 'none');
+					u.delete('wireless', targetSec, 'key');
+				}
+				u.commit('wireless');
+				const p = popen('/sbin/wifi reload >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+			}
+
+			return { ok: true, ssid, save_only: saveOnly };
+		}
+	},
+
+	hotspot_remove: {
+		args: { ssid: '' },
+		call: function(req) {
+			const ssid = '' + (req.args?.ssid || '');
+			let saved = filter(loadHotspots(), h => h.ssid != ssid);
+			saveHotspots(saved);
+			return { ok: true };
+		}
+	},
+
+	quick_action: {
+		args: { action: '' },
+		call: function(req) {
+			const act = '' + (req.args?.action || '');
+			if (act == 'restart_wifi') {
+				const p = popen('/sbin/wifi reload >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+				return { ok: true, message: 'Wi-Fi radios reloading' };
+			}
+			if (act == 'reconnect_wan') {
+				const defWan = getDefaultWanIface();
+				const p = popen('/sbin/ifup wwan >/dev/null 2>&1; /sbin/ifup wan >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+				return { ok: true, message: `Reconnecting uplink${defWan ? ' (' + defWan + ')' : ''}` };
+			}
+			if (act == 'flush_dns') {
+				const p = popen('/etc/init.d/dnsmasq reload >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+				return { ok: true, message: 'DNS resolver cache refreshed' };
+			}
+			return { ok: false, error: 'Unknown action' };
+		}
+	},
+
+	wifi_passes: {
+		call: function() {
+			const u = cursor();
+			const radios = {};
+			const passes = [];
+			let guest = null;
+
+			u.foreach('wireless', 'wifi-device', (s) => {
+				radios[s['.name']] = {
+					band: s.band || '',
+					channel: s.channel || 'auto',
+					disabled: s.disabled == '1'
+				};
+			});
+
+			u.foreach('wireless', 'wifi-iface', (s) => {
+				if ((s.mode || 'ap') != 'ap') return;
+				const item = {
+					section: s['.name'],
+					device: s.device || '',
+					band: radios[s.device]?.band || '',
+					network: s.network || 'lan',
+					ssid: s.ssid || '',
+					key: s.key || '',
+					encryption: s.encryption || 'none',
+					disabled: s.disabled == '1',
+					isolate: s.isolate == '1'
+				};
+				if (s['.name'] == 'guest_ios')
+					guest = item;
+				else
+					push(passes, item);
+			});
+
+			return { passes, guest };
+		}
+	},
+
+	guest_save: {
+		args: { enabled: true, ssid: 'BlackBox Guest', key: 'guest1234', isolate: true },
+		call: function(req) {
+			const u = cursor();
+			const enabled = !!req.args?.enabled;
+			const ssid = trim('' + (req.args?.ssid || 'BlackBox Guest'));
+			const key = '' + (req.args?.key || '');
+			const isolate = req.args?.isolate !== false;
+
+			if (!length(ssid) || length(ssid) > 32)
+				return { ok: false, error: 'Invalid SSID length' };
+			if (length(key) > 0 && length(key) < 8)
+				return { ok: false, error: 'Password must be at least 8 characters' };
+
+			if (!u.get('wireless', 'guest_ios'))
+				u.set('wireless', 'guest_ios', 'wifi-iface');
+
+			u.set('wireless', 'guest_ios', 'device', u.get('wireless', 'default_radio0', 'device') || 'radio0');
+			u.set('wireless', 'guest_ios', 'mode', 'ap');
+			u.set('wireless', 'guest_ios', 'network', 'lan');
+			u.set('wireless', 'guest_ios', 'ssid', ssid);
+			u.set('wireless', 'guest_ios', 'isolate', isolate ? '1' : '0');
+			u.set('wireless', 'guest_ios', 'disabled', enabled ? '0' : '1');
+			if (length(key) >= 8) {
+				u.set('wireless', 'guest_ios', 'encryption', 'psk2');
+				u.set('wireless', 'guest_ios', 'key', key);
+			} else {
+				u.set('wireless', 'guest_ios', 'encryption', 'none');
+				u.delete('wireless', 'guest_ios', 'key');
+			}
+			u.commit('wireless');
+
+			const p = popen('/sbin/wifi reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+
+			return { ok: true, enabled, ssid, isolate };
+		}
+	}
+};
+
+return { 'luci.ios': methods };

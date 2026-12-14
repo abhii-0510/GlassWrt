@@ -1,0 +1,41 @@
+{
+	"luci-app-ios": {
+		"description": "Grant access to iOS Suite telemetry, AdGuard stats, nlbwmon, topology, speedtest, and Wi-Fi pass",
+		"read": {
+			"ubus": {
+				"luci.ios": [
+					"telemetry",
+					"adguard_stats",
+					"nlbw_stats",
+					"ping_probe",
+					"speedtest_history",
+					"wifi_passes",
+					"wifi_clients",
+					"hotspots_list",
+					"hotspot_scan"
+				],
+				"luci.dashboard": [ "history" ],
+				"luci": [ "getUnixtime", "getBuiltinEthernetPorts" ],
+				"luci-rpc": [ "getDHCPLeases" ],
+				"system": [ "board", "info" ],
+				"iwinfo": [ "assoclist", "info" ],
+				"network.device": [ "status" ],
+				"usteer": [ "local_info", "get_clients" ]
+			},
+			"uci": [ "wireless", "network", "system" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.ios": [
+					"adguard_toggle",
+					"speedtest",
+					"guest_save",
+					"hotspot_connect",
+					"hotspot_remove",
+					"quick_action"
+				]
+			},
+			"uci": [ "wireless" ]
+		}
+	}
+}

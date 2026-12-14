@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+*.tar
+*.tar.gz
+*.log
+*.bak
+*.tmp
+scratch/
+askpass.bat
+cj*.txt
+rpc*.json

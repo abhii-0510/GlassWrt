@@ -1,0 +1,11 @@
+* text=auto
+*.sh text eol=lf
+*.ut text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.svg text eol=lf
+*.webmanifest text eol=lf
+rpcd/luci.ios text eol=lf
+*.png binary
+*.ico binary

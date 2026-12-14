@@ -1,0 +1,910 @@
+/* ==========================================================================
+   iOS Addons & Insights UI Components (OLED Dark & Light Apple Style)
+   ========================================================================== */
+
+.ios-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ios-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ios-page-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ios-page-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--ios-muted);
+}
+
+/* Segmented Control (Screenshot 3 & 4 style) */
+.ios-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  gap: 2px;
+}
+
+.ios-seg button {
+  border: none;
+  background: transparent;
+  color: var(--ios-muted);
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ios-seg button.active {
+  background: var(--ios-card-2);
+  color: var(--ios-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+/* Grid Layouts */
+.ios-grid-top {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 14px;
+}
+
+.ios-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ios-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ios-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .ios-grid-top { grid-template-columns: 1fr 1fr; }
+  .ios-grid-top > :first-child { grid-column: 1 / -1; }
+  .ios-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .ios-grid-top,
+  .ios-grid-2,
+  .ios-grid-3,
+  .ios-grid-4 { grid-template-columns: 1fr; }
+}
+
+/* Cards */
+.ios-card {
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: var(--ios-shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  animation: iosCardSpring 0.28s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: transform 0.18s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.16s ease;
+}
+
+.ios-card > .ios-chart-box:last-child,
+.ios-card > .ios-chart-rel:last-child {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.ios-grid-top > :nth-child(1),
+.ios-grid-4 > :nth-child(1),
+.ios-grid-2 > :nth-child(1) { animation-delay: 0.02s; }
+.ios-grid-top > :nth-child(2),
+.ios-grid-4 > :nth-child(2),
+.ios-grid-2 > :nth-child(2) { animation-delay: 0.07s; }
+.ios-grid-top > :nth-child(3),
+.ios-grid-4 > :nth-child(3) { animation-delay: 0.12s; }
+.ios-grid-4 > :nth-child(4) { animation-delay: 0.17s; }
+
+@keyframes iosCardSpring {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ios-anim-line {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: iosLineDraw 0.55s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+}
+
+@keyframes iosLineDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.ios-anim-bar {
+  transform-origin: bottom center;
+  animation: iosBarRise 0.38s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+
+@keyframes iosBarRise {
+  from { transform: scaleY(0.08); opacity: 0.2; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+.ios-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: iosHBarGrow 0.45s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes iosHBarGrow {
+  from { transform: scaleX(0.05); }
+  to   { transform: scaleX(1); }
+}
+
+.ios-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ios-card-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ios-muted);
+}
+
+.ios-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ios-muted);
+  margin: 4px 0 6px 4px;
+}
+
+/* Hero Green Protection Card (Screenshot 1) */
+.ios-hero-protect {
+  border: none;
+  color: #FFFFFF;
+  min-height: 182px;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #1F8B4C 0%, #24B45E 52%, #2DC96B 100%);
+  position: relative;
+  overflow: hidden;
+  transition: background 0.4s ease, transform 0.22s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.ios-hero-protect.is-paused {
+  background: linear-gradient(135deg, #8B2F1F 0%, #C44732 60%, #E0593F 100%);
+}
+
+.ios-hero-protect .ios-card-kicker {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ios-hero-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.ios-hero-status {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.ios-hero-desc {
+  margin-top: 5px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* Custom iOS Switch inside hero / cards */
+.ios-switch {
+  position: relative;
+  display: inline-block;
+  width: 54px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.ios-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.ios-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.30);
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+
+.ios-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ios-switch input:checked + .ios-switch-track {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.ios-card:not(.ios-hero-protect) .ios-switch-track {
+  background: var(--ios-card-2);
+}
+
+.ios-card:not(.ios-hero-protect) .ios-switch input:checked + .ios-switch-track {
+  background: var(--ios-green);
+}
+
+.ios-switch input:checked + .ios-switch-track::after {
+  transform: translateX(22px);
+}
+
+/* Metric KPI Typography */
+.ios-metric {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.08;
+}
+
+.ios-metric-unit {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ios-muted);
+  margin-left: 3px;
+}
+
+.ios-metric-foot {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--ios-muted);
+}
+
+/* Squircle App Icons (Screenshot 3) */
+.ios-app-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.ios-app-ico.lg { width: 42px; height: 42px; border-radius: 11px; }
+.ios-app-ico.green  { background: #30D158; }
+.ios-app-ico.blue   { background: #0A84FF; }
+.ios-app-ico.orange { background: #FF9F0A; }
+.ios-app-ico.purple { background: #BF5AF2; }
+.ios-app-ico.indigo { background: #5E5CE6; }
+.ios-app-ico.red    { background: #FF453A; }
+.ios-app-ico.cyan   { background: #32ADE6; }
+.ios-app-ico.gray   { background: #636366; }
+
+/* Grouped List Rows (Screenshot 1 & 3) */
+.ios-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ios-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--ios-divider);
+  font-variant-numeric: tabular-nums;
+}
+
+.ios-list-row:first-child { padding-top: 2px; }
+.ios-list-row:last-child { border-bottom: none; padding-bottom: 2px; }
+
+.ios-list-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-list-left > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-list-title {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ios-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ios-list-sub {
+  font-size: 12px;
+  color: var(--ios-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ios-list-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 13.5px;
+  color: var(--ios-muted);
+}
+
+.ios-rank-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ios-card-2);
+  color: var(--ios-muted);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ios-dot.green { background: var(--ios-green); }
+.ios-dot.orange { background: var(--ios-orange); }
+.ios-dot.red { background: var(--ios-red); }
+.ios-dot.gray { background: var(--ios-muted); }
+
+/* SVG Charts */
+.ios-chart-box {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.ios-chart-svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* Apple Wallet Boarding Pass Card (Screenshot 2) */
+.ios-wallet-wrap {
+  max-width: 460px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ios-pass-ticket {
+  position: relative;
+  border-radius: 24px;
+  background: linear-gradient(170deg, #74747A 0%, #636368 100%);
+  color: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 24px 54px -18px rgba(0, 0, 0, 0.72);
+  animation: iosCardSpring 0.5s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: background 0.45s ease, transform 0.25s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.ios-pass-ticket.is-active {
+  background: linear-gradient(155deg, #1B6B45 0%, #249158 55%, #1E7E4C 100%);
+}
+
+.ios-pass-top {
+  padding: 20px 22px 18px;
+  position: relative;
+}
+
+.ios-pass-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.ios-pass-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ios-pass-wifi-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ios-pass-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ios-pass-ssid {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 3px 0 14px;
+}
+
+.ios-pass-meta {
+  display: grid;
+  grid-template-columns: 1.3fr 0.8fr 0.9fr;
+  gap: 10px;
+}
+
+.ios-pass-val {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ios-pass-stamp {
+  position: absolute;
+  right: 22px;
+  top: 72px;
+  padding: 4px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ios-pass-perf {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.ios-pass-perf::before,
+.ios-pass-perf::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ios-bg);
+  top: 0;
+}
+
+.ios-pass-perf::before { left: -10px; }
+.ios-pass-perf::after  { right: -10px; }
+
+.ios-pass-dash {
+  width: 100%;
+  margin: 0 14px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.28);
+}
+
+.ios-pass-bottom {
+  padding: 16px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ios-qr-frame {
+  background: #FFFFFF;
+  padding: 12px;
+  border-radius: 16px;
+  display: inline-flex;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.ios-qr-frame svg {
+  display: block;
+  width: 176px;
+  height: 176px;
+}
+
+/* Topology Canvas */
+.ios-topo-wrap {
+  position: relative;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  border-radius: 22px;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.ios-topo-hub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ios-topo-tier {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.ios-topo-connector {
+  position: relative;
+  width: 2px;
+  height: 26px;
+  background: linear-gradient(to bottom, var(--ios-blue), var(--ios-green));
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ios-topo-connector::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -10px;
+  width: 4px;
+  height: 10px;
+  border-radius: 4px;
+  background: #FFFFFF;
+  box-shadow: 0 0 8px #FFFFFF;
+  animation: iosFlowPulse 1.8s linear infinite;
+}
+
+@keyframes iosFlowPulse {
+  0%   { transform: translateY(0); opacity: 0; }
+  30%  { opacity: 1; }
+  100% { transform: translateY(36px); opacity: 0; }
+}
+
+.ios-node-card {
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+  border-radius: 16px;
+  padding: 12px 15px;
+  min-width: 170px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.ios-node-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ios-blue);
+}
+
+.ios-node-card.is-router {
+  min-width: 280px;
+  background: linear-gradient(145deg, rgba(10, 132, 255, 0.16), rgba(48, 209, 88, 0.08));
+  border-color: rgba(10, 132, 255, 0.35);
+  position: relative;
+}
+
+.ios-wifi-beacon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ios-wifi-beacon::before,
+.ios-wifi-beacon::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(10, 132, 255, 0.45);
+  animation: iosWifiPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.ios-wifi-beacon::after {
+  animation-delay: 1.2s;
+}
+
+@keyframes iosWifiPulse {
+  0%   { transform: scale(0.95); opacity: 0.75; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.ios-port-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.ios-port-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+}
+
+.ios-client-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 11px;
+  width: 100%;
+}
+
+.ios-client-card {
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+  border-radius: 15px;
+  padding: 12px 14px;
+  cursor: pointer;
+  animation: iosCardSpring 0.38s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: border-color 0.18s ease, transform 0.18s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)), background 0.18s ease;
+}
+
+.ios-client-card:hover {
+  border-color: var(--ios-blue);
+  transform: translateY(-2px);
+}
+
+.ios-client-card:active {
+  transform: scale(0.975);
+}
+
+.ios-signal-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.ios-signal-bars span {
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(142, 142, 147, 0.3);
+}
+.ios-signal-bars span.on { background: var(--ios-green); }
+.ios-signal-bars.med span.on { background: var(--ios-orange); }
+.ios-signal-bars.weak span.on { background: var(--ios-red); }
+
+/* Horizontal Protocol / Traffic Bars */
+.ios-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ios-card-2);
+  overflow: hidden;
+}
+
+/* Remove old duplicate .ios-bar-fill */
+
+/* Speedtest comparison table (Screenshot 4) */
+.ios-cmp-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ios-divider);
+  font-variant-numeric: tabular-nums;
+}
+
+.ios-cmp-grid:last-child { border-bottom: none; }
+.ios-cmp-better { color: var(--ios-green); font-size: 11.5px; font-weight: 600; }
+
+/* Interactive Chart Crosshair & Floating Glass Tooltip */
+.ios-chart-rel {
+  position: relative;
+  width: 100%;
+  cursor: crosshair;
+}
+
+.ios-chart-tip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(20, 20, 24, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ios-border-strong, var(--ios-border));
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 20;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .ios-chart-tip {
+  background: rgba(255, 255, 255, 0.92);
+  color: #111113;
+}
+
+/* Shimmer Skeleton Loader */
+@keyframes iosShimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.ios-skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--ios-card-2) 25%, rgba(142, 142, 147, 0.16) 50%, var(--ios-card-2) 75%);
+  background-size: 200% 100%;
+  animation: iosShimmer 1.3s ease-in-out infinite;
+}
+
+/* Quick Actions Row */
+.ios-qa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.ios-qa-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  color: var(--ios-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background 0.16s ease;
+}
+
+.ios-qa-btn:hover {
+  border-color: var(--ios-blue);
+  transform: translateY(-1px);
+}
+
+.ios-qa-btn:active { transform: scale(0.97); }
+.ios-qa-btn:disabled { opacity: 0.6; cursor: wait; }
+
+/* Backup Hotspots & Scan Modal */
+.ios-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--ios-card-2);
+  color: var(--ios-text-2);
+  border: 1px solid var(--ios-border);
+}
+
+.ios-badge.green {
+  background: var(--ios-green-soft);
+  color: var(--ios-green);
+  border-color: rgba(48, 209, 88, 0.35);
+}
+
+.ios-hs-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  margin-top: 14px;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .ios-hs-form { grid-template-columns: 1fr; }
+}
+
+.ios-hs-input {
+  width: 100%;
+  padding: 9px 12px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--ios-border) !important;
+  background: var(--ios-card-2) !important;
+  color: var(--ios-text) !important;
+  font-size: 13px !important;
+}
+
+.ios-hs-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ios-mini-btn {
+  border: 1px solid var(--ios-border);
+  background: var(--ios-card-2);
+  color: var(--ios-text);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ios-mini-btn:hover { border-color: var(--ios-blue); }
+.ios-mini-btn.primary {
+  background: var(--ios-blue);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+.ios-mini-btn.danger {
+  color: var(--ios-red);
+  border-color: rgba(255, 69, 58, 0.35);
+}

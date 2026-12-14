@@ -1,0 +1,24 @@
+{
+  "name": "BlackBox Router",
+  "short_name": "BlackBox",
+  "description": "BlackBox iOS Router Dashboard",
+  "start_url": "/cgi-bin/luci/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/luci-static/ios/images/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/luci-static/ios/images/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

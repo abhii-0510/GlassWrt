@@ -1,0 +1,1210 @@
+/* ==========================================================================
+   luci-theme-ios: iOS OLED Dark & Light Skin layered over LuCI base.css
+   Preserves 100% of LuCI structural selectors ([data-tab-title], .cbi-dropdown,
+   .network-status-table, .ifacebox, #modal_overlay, .table) cleanly.
+   ========================================================================== */
+
+:root {
+  --ios-bg: #F2F2F7;
+  --ios-card: #FFFFFF;
+  --ios-card-2: #F2F2F7;
+  --ios-border: rgba(60, 60, 67, 0.14);
+  --ios-divider: rgba(60, 60, 67, 0.11);
+  --ios-text: #000000;
+  --ios-text-2: #3C3C43;
+  --ios-muted: #8E8E93;
+  --ios-blue: #007AFF;
+  --ios-blue-soft: rgba(0, 122, 255, 0.14);
+  --ios-green: #34C759;
+  --ios-green-soft: rgba(52, 199, 89, 0.16);
+  --ios-orange: #FF9500;
+  --ios-orange-soft: rgba(255, 149, 0, 0.16);
+  --ios-red: #FF3B30;
+  --ios-red-soft: rgba(255, 59, 48, 0.15);
+  --ios-purple: #AF52DE;
+  --ios-indigo: #5856D6;
+  --ios-cyan: #32ADE6;
+  --ios-pill-active-bg: #000000;
+  --ios-pill-active-fg: #FFFFFF;
+  --ios-header-bg: rgba(242, 242, 247, 0.84);
+  --ios-shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.12);
+  --ios-radius: 20px;
+  --ios-radius-sm: 12px;
+  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --ios-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-spring-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ios-sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Override base.css CSS variables */
+  --background-color-high: var(--ios-card);
+  --background-color-medium: var(--ios-card-2);
+  --background-color-low: var(--ios-bg);
+  --border-color-high: var(--ios-border);
+  --border-color-medium: var(--ios-divider);
+  --border-color-low: var(--ios-divider);
+  --text-color-highest: var(--ios-text);
+  --text-color-high: var(--ios-text);
+  --text-color-medium: var(--ios-text-2);
+  --text-color-low: var(--ios-muted);
+  --primary-color-high: var(--ios-blue);
+  --primary-color-medium: var(--ios-blue);
+  --primary-color-low: var(--ios-blue-soft);
+  --on-primary-color: #FFFFFF;
+  --success-color-high: var(--ios-green);
+  --success-color-medium: var(--ios-green);
+  --success-color-low: var(--ios-green-soft);
+  --warn-color-high: var(--ios-orange);
+  --error-color-high: var(--ios-red);
+  --font-sans: var(--ios-font);
+  --font-mono: var(--ios-mono);
+}
+
+:root[data-darkmode="true"] {
+  --ios-bg: #000000;
+  --ios-card: #1C1C1E;
+  --ios-card-2: #2C2C2E;
+  --ios-border: rgba(255, 255, 255, 0.09);
+  --ios-divider: rgba(255, 255, 255, 0.08);
+  --ios-text: #FFFFFF;
+  --ios-text-2: #EBEBF5;
+  --ios-muted: #8E8E93;
+  --ios-blue: #0A84FF;
+  --ios-blue-soft: rgba(10, 132, 255, 0.18);
+  --ios-green: #30D158;
+  --ios-green-soft: rgba(48, 209, 88, 0.18);
+  --ios-orange: #FF9F0A;
+  --ios-orange-soft: rgba(255, 159, 10, 0.18);
+  --ios-red: #FF453A;
+  --ios-red-soft: rgba(255, 69, 58, 0.18);
+  --ios-purple: #BF5AF2;
+  --ios-indigo: #5E5CE6;
+  --ios-cyan: #64D2FF;
+  --ios-pill-active-bg: #FFFFFF;
+  --ios-pill-active-fg: #000000;
+  --ios-header-bg: rgba(0, 0, 0, 0.82);
+  --ios-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.85);
+}
+
+html, body {
+  background-color: var(--ios-bg) !important;
+  color: var(--ios-text) !important;
+  font-family: var(--ios-font) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding-top: 0 !important;
+}
+
+a {
+  color: var(--ios-blue);
+}
+
+/* ==========================================================================
+   Header & Navigation (Sticky Frosted Bar + Hover Menus without blue flash)
+   ========================================================================== */
+
+header.ios-header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  width: 100%;
+  background: var(--ios-header-bg) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--ios-border);
+  box-shadow: none !important;
+  padding: 0 !important;
+  height: auto !important;
+}
+
+.ios-header-inner {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+}
+
+.ios-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ios-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--ios-border);
+  background: var(--ios-card);
+  color: var(--ios-text);
+  cursor: pointer;
+}
+
+header .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ios-text) !important;
+  text-decoration: none !important;
+  padding: 5px 13px 5px 7px !important;
+  margin: 0 !important;
+  border-radius: 999px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  float: none !important;
+}
+
+.ios-brand-wifi {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #0A84FF, #30D158);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+ul.nav#topmenu {
+  list-style: none;
+  margin: 0 !important;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  float: none !important;
+}
+
+ul.nav#topmenu > li {
+  position: relative;
+  float: none !important;
+}
+
+ul.nav#topmenu > li > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px !important;
+  border-radius: 999px;
+  color: var(--ios-text-2) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none !important;
+  text-shadow: none !important;
+  background: transparent;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+ul.nav#topmenu > li > a:hover,
+ul.nav#topmenu > li.active > a,
+ul.nav#topmenu > li.open > a {
+  background: var(--ios-card) !important;
+  color: var(--ios-text) !important;
+}
+
+ul.nav#topmenu > li.dropdown > a::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  opacity: 0.6;
+}
+
+ul.nav#topmenu .dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 220px;
+  padding: 6px;
+  margin: 0;
+  list-style: none;
+  background: color-mix(in srgb, var(--ios-card) 96%, transparent) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--ios-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ios-shadow) !important;
+  z-index: 950;
+  transform-origin: top left;
+}
+
+ul.nav#topmenu .dropdown-menu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+}
+
+ul.nav#topmenu > li.dropdown:hover > .dropdown-menu,
+ul.nav#topmenu > li.dropdown.open > .dropdown-menu {
+  display: block;
+  animation: iosMenuDrop 0.2s var(--ios-spring) both;
+}
+
+@keyframes iosMenuDrop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+ul.nav#topmenu .dropdown-menu li a {
+  display: block;
+  padding: 8px 12px !important;
+  border-radius: 10px;
+  color: var(--ios-text) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none !important;
+  white-space: nowrap;
+  background: transparent !important;
+  transition: background 0.14s ease;
+}
+
+ul.nav#topmenu .dropdown-menu li a:hover {
+  background: var(--ios-blue) !important;
+  color: #FFFFFF !important;
+}
+
+ul.nav#topmenu .dropdown-menu li.active a {
+  font-weight: 700;
+  background: transparent !important;
+}
+
+ul.nav#topmenu .dropdown-menu li.active a:hover {
+  background: var(--ios-blue) !important;
+  color: #FFFFFF !important;
+}
+
+#indicators {
+  margin-left: auto;
+  float: none !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#indicators > span,
+#indicators > a,
+#indicators > button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#indicators > span::before,
+#indicators > a::before,
+#indicators > button::before {
+  content: "" !important;
+  display: block !important;
+  width: 17px;
+  height: 17px;
+  background: url("/luci-static/ios/images/refresh.svg") center/17px 17px no-repeat !important;
+  opacity: 0.78;
+  transition: transform 0.3s ease, opacity 0.2s ease;
+}
+
+#indicators > span[data-style="active"],
+#indicators > button.is-active {
+  background: var(--ios-green-soft) !important;
+  border-color: rgba(48, 209, 88, 0.45) !important;
+}
+
+#indicators > span[data-style="active"]::before,
+#indicators > button.is-active::before {
+  opacity: 1;
+  animation: iosSpinSlow 3.5s linear infinite;
+}
+
+@keyframes iosSpinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Mobile Sheet Drawer */
+.ios-mobile-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0.34s var(--ios-sheet-ease);
+}
+
+.ios-mobile-drawer.open {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ios-mobile-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.34s var(--ios-sheet-ease);
+}
+
+.ios-mobile-drawer.open .ios-mobile-backdrop {
+  opacity: 1;
+}
+
+.ios-mobile-sheet {
+  position: relative;
+  width: min(320px, 86vw);
+  height: 100%;
+  background: var(--ios-card);
+  border-right: 1px solid var(--ios-border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow-y: auto;
+  transform: translateX(-102%);
+  transition: transform 0.38s var(--ios-sheet-ease);
+}
+
+.ios-mobile-drawer.open .ios-mobile-sheet {
+  transform: translateX(0);
+}
+
+.ios-mobile-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.ios-mobile-title { font-size: 20px; font-weight: 700; }
+
+.ios-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--ios-card-2);
+  color: var(--ios-text);
+  cursor: pointer;
+}
+
+.ios-mobile-nav { list-style: none; margin: 0; padding: 0; flex: 1; }
+.ios-mobile-nav > li { margin-bottom: 12px; }
+.ios-mobile-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ios-muted);
+  padding: 4px 10px;
+}
+
+.ios-mobile-sub {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  background: var(--ios-card-2);
+  border-radius: 14px;
+}
+
+.ios-mobile-sub li a {
+  display: block;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--ios-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ios-mobile-sub li.active a { font-weight: 700; }
+
+.ios-mobile-sheet-foot { padding-top: 14px; border-top: 1px solid var(--ios-border); }
+
+/* ==========================================================================
+   Main Container & Typography
+   ========================================================================== */
+
+#maincontent.container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 22px 42px;
+  flex: 1;
+}
+
+h1, h2, h3, h4 {
+  color: var(--ios-text);
+  letter-spacing: -0.024em;
+}
+
+h2 {
+  font-size: 30px;
+  font-weight: 700;
+  margin: 0 0 14px;
+  line-height: 1.15;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+/* ==========================================================================
+   iOS Pill Tabs (#tabmenu & .cbi-tabmenu)
+   ========================================================================== */
+
+#tabmenu ul.tabs,
+.cbi-tabmenu {
+  list-style: none;
+  margin: 0 0 18px 0 !important;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: none !important;
+}
+
+#tabmenu ul.tabs > li,
+.cbi-tabmenu > li {
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+#tabmenu ul.tabs > li > a,
+.cbi-tabmenu > li > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  color: var(--ios-text-2) !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+#tabmenu ul.tabs > li > a:hover,
+.cbi-tabmenu > li > a:hover {
+  background: var(--ios-card-2) !important;
+}
+
+#tabmenu ul.tabs > li.active > a,
+.cbi-tabmenu > li.cbi-tab > a {
+  background: var(--ios-pill-active-bg) !important;
+  color: var(--ios-pill-active-fg) !important;
+  border-color: transparent !important;
+}
+
+/* ==========================================================================
+   LuCI Cards, Sections, Forms, Tables, Dropdowns (Clean & Non-Breaking)
+   ========================================================================== */
+
+/* Ensure inactive LuCI tabs completely collapse (prevent empty pill bars) */
+[data-tab-title]:not([data-tab-active="true"]),
+[data-tab-active="false"] {
+  display: none !important;
+  height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+}
+
+.cbi-section,
+fieldset.cbi-section {
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: var(--ios-radius) !important;
+  padding: 18px 20px !important;
+  margin-bottom: 16px !important;
+  box-shadow: var(--ios-shadow) !important;
+  animation: iosSlideUp 0.36s var(--ios-spring) both;
+}
+
+.cbi-section .cbi-section {
+  background: var(--ios-card-2) !important;
+  box-shadow: none !important;
+}
+
+@keyframes iosSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.cbi-section > legend,
+.cbi-section > h3 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ios-muted);
+  border: none !important;
+  margin-bottom: 12px;
+}
+
+.cbi-value {
+  padding: 10px 0 !important;
+  border-bottom: 1px solid var(--ios-divider);
+}
+
+.cbi-value:last-child {
+  border-bottom: none;
+}
+
+.cbi-value-title {
+  color: var(--ios-text) !important;
+  font-weight: 500 !important;
+}
+
+.cbi-value-description {
+  color: var(--ios-muted) !important;
+}
+
+/* Inputs & Selects — clean border, NO sticky hover border */
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="email"],
+input[type="url"],
+input[type="search"],
+select,
+textarea,
+.cbi-input-text,
+.cbi-input-password,
+.cbi-input-select,
+.cbi-dropdown:not(.btn):not(.cbi-button) {
+  background: var(--ios-card-2) !important;
+  color: var(--ios-text) !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: var(--ios-radius-sm) !important;
+  box-shadow: none !important;
+  font-family: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.cbi-dropdown[open]:not(.btn):not(.cbi-button) {
+  border-color: var(--ios-blue) !important;
+  box-shadow: 0 0 0 3px var(--ios-blue-soft) !important;
+}
+
+.cbi-dropdown[open] > ul.dropdown {
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+  box-shadow: var(--ios-shadow) !important;
+}
+
+.cbi-dropdown[open] > ul.dropdown > li {
+  border-bottom: 1px solid var(--ios-divider) !important;
+  border-radius: 9px;
+  padding: 7px 10px !important;
+  color: var(--ios-text) !important;
+}
+
+.cbi-dropdown[open] > ul.dropdown > li:last-child {
+  border-bottom: none !important;
+}
+
+.cbi-dropdown[open] > ul.dropdown > li:hover,
+.cbi-dropdown[open] > ul.dropdown > li.focus {
+  background: var(--ios-blue) !important;
+  color: #FFFFFF !important;
+}
+
+/* No stuck blue box on already-selected item inside opened dropdown */
+.cbi-dropdown[open] > ul.dropdown > li[selected] {
+  background: transparent !important;
+  color: var(--ios-text) !important;
+  font-weight: 700;
+}
+
+.cbi-dropdown[open] > ul.dropdown > li[selected]:hover,
+.cbi-dropdown[open] > ul.dropdown > li[selected].focus {
+  background: var(--ios-blue) !important;
+  color: #FFFFFF !important;
+}
+
+/* iOS Green Pill Toggle Switches for Checkboxes */
+.cbi-checkbox > input[type="checkbox"]::before,
+input[type="checkbox"]::before {
+  display: none !important;
+  content: none !important;
+}
+
+.cbi-checkbox > input[type="checkbox"],
+input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 46px !important;
+  height: 27px !important;
+  border-radius: 999px !important;
+  background: var(--ios-card-2) !important;
+  border: 1px solid var(--ios-border) !important;
+  position: relative !important;
+  cursor: pointer;
+  vertical-align: middle;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cbi-checkbox > input[type="checkbox"]::after,
+input[type="checkbox"]::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 21px !important;
+  height: 21px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  transform: none !important;
+  transition: transform 0.26s var(--ios-spring-bounce) !important;
+}
+
+.cbi-checkbox > input[type="checkbox"]:checked,
+input[type="checkbox"]:checked {
+  background: var(--ios-green) !important;
+  border-color: var(--ios-green) !important;
+}
+
+.cbi-checkbox > input[type="checkbox"]:checked::after,
+input[type="checkbox"]:checked::after {
+  transform: translateX(19px) !important;
+}
+
+/* Buttons */
+.btn,
+.cbi-button {
+  border-radius: 12px !important;
+  border: 1px solid var(--ios-border) !important;
+  background: var(--ios-card-2) !important;
+  background-image: none !important;
+  color: var(--ios-text) !important;
+  text-shadow: none !important;
+  font-weight: 600 !important;
+  padding: 6px 14px !important;
+  line-height: 1.4 !important;
+  box-shadow: none !important;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+button:hover,
+.btn:hover,
+.cbi-button:hover {
+  filter: brightness(1.1);
+  border-color: var(--ios-border) !important;
+  box-shadow: none !important;
+}
+
+.ios-seg button:hover,
+.ios-theme-seg button:hover,
+.ios-menu-btn:hover,
+.ios-close-btn:hover {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.btn:active,
+.cbi-button:active {
+  transform: scale(0.97);
+}
+
+.cbi-button-action,
+.cbi-button-add,
+.cbi-button-edit,
+.cbi-button-positive,
+.btn.primary,
+.important {
+  background: var(--ios-blue) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
+}
+
+.cbi-button-apply,
+.cbi-button-save {
+  background: var(--ios-green) !important;
+  border-color: transparent !important;
+  color: #000000 !important;
+}
+
+.cbi-button-negative,
+.cbi-button-remove,
+.cbi-button-reset,
+.btn.danger {
+  background: var(--ios-red-soft) !important;
+  border-color: rgba(255, 69, 58, 0.28) !important;
+  color: var(--ios-red) !important;
+}
+
+.cbi-page-actions {
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: var(--ios-radius) !important;
+  padding: 14px 18px !important;
+  margin-top: 14px !important;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cbi-section-create {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ios-divider);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Tables, Status Overview Ifaceboxes & Progress Bars */
+.table {
+  font-variant-numeric: tabular-nums;
+}
+
+.table .td,
+.table .th {
+  border-top: 1px solid var(--ios-divider) !important;
+  padding: 10px 10px !important;
+}
+
+.table .tr.table-titles .th {
+  border-top: none !important;
+  color: var(--ios-muted) !important;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.network-status-table {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.network-status-table .ifacebox {
+  flex: 1 1 280px;
+  margin: 0 !important;
+}
+
+.ifacebox {
+  background: var(--ios-card-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+
+.ifacebox .ifacebox-head {
+  background: rgba(142, 142, 147, 0.14) !important;
+  color: var(--ios-text) !important;
+  border-bottom: 1px solid var(--ios-divider) !important;
+  border-radius: 15px 15px 0 0 !important;
+  padding: 8px 12px !important;
+  text-shadow: none !important;
+}
+
+.ifacebox .ifacebox-head.active {
+  background: rgba(10, 132, 255, 0.18) !important;
+  color: var(--ios-blue) !important;
+}
+
+.ifacebox .ifacebox-body {
+  padding: 10px 12px !important;
+  gap: 10px;
+}
+
+.network-status-table .ifacebox-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ifacebadge,
+.zonebadge {
+  background: var(--ios-card) !important;
+  background-image: none !important;
+  color: var(--ios-text) !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--ios-border) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  padding: 6px 10px !important;
+}
+
+.label,
+.badge {
+  border-radius: 8px !important;
+  border: 1px solid var(--ios-border);
+  text-shadow: none !important;
+}
+
+.network-status-table .ifacebox-body .ifacebadge,
+.ifacebadge.large {
+  background: var(--ios-card) !important;
+  border-radius: 12px !important;
+  padding: 8px 10px !important;
+  margin: 0 !important;
+  gap: 8px;
+  align-items: center;
+}
+
+.td .ifacebadge,
+.table .ifacebadge {
+  padding: 3px 9px !important;
+  border-radius: 8px !important;
+  font-size: 12px;
+}
+
+.ifacebadge-active {
+  border-color: var(--ios-blue) !important;
+  font-weight: 600 !important;
+}
+
+.cbi-progressbar {
+  border-radius: 999px !important;
+  background: var(--ios-card-2) !important;
+  border: 1px solid var(--ios-border) !important;
+  overflow: hidden;
+}
+
+.cbi-progressbar > div {
+  background: linear-gradient(90deg, var(--ios-blue), var(--ios-cyan)) !important;
+  border-radius: 999px !important;
+}
+
+.alert-message {
+  border-radius: 16px !important;
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  color: var(--ios-text) !important;
+}
+
+/* Modals */
+#modal_overlay {
+  background: rgba(0, 0, 0, 0.68) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+#modal_overlay > .modal {
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--ios-shadow) !important;
+  animation: iosModalIn 0.26s var(--ios-spring) both;
+}
+
+@keyframes iosModalIn {
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Footer */
+footer.ios-footer {
+  border-top: 1px solid var(--ios-border);
+  background: var(--ios-bg);
+  padding: 14px 18px;
+}
+
+.ios-footer-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ios-muted);
+}
+
+.ios-footer-meta a { color: var(--ios-muted); }
+.ios-footer-right { display: flex; align-items: center; gap: 10px; }
+
+ul.breadcrumb#modemenu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+
+ul.breadcrumb#modemenu li a {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  color: var(--ios-text-2);
+  font-size: 12px;
+}
+
+ul.breadcrumb#modemenu li.active a {
+  background: var(--ios-blue);
+  color: #FFFFFF;
+}
+
+.ios-theme-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+}
+
+.ios-theme-seg button {
+  padding: 4px 11px !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--ios-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.ios-theme-seg button.active {
+  background: var(--ios-card-2) !important;
+  color: var(--ios-text) !important;
+}
+
+/* Status -> Overview Router Hardware Showcase Card (05_router.js) */
+.router-hero-card {
+  display: grid;
+  grid-template-columns: 184px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .router-hero-card { grid-template-columns: 1fr; }
+}
+
+.router-hero-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(10, 132, 255, 0.18), rgba(48, 209, 88, 0.08) 55%, transparent 80%),
+    var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+}
+
+.cbi-section > h3 button,
+.cbi-section > legend button {
+  border-radius: 999px !important;
+  padding: 4px 11px !important;
+  font-size: 11px !important;
+  background: var(--ios-card-2) !important;
+  color: var(--ios-muted) !important;
+  border: 1px solid var(--ios-border) !important;
+}
+
+/* Remove Hide/Show toggle pills from Status -> Overview section headers */
+[data-page="admin-status-overview"] .cbi-title > h3 > span[data-indicator] {
+  display: none !important;
+}
+
+.router-hero-img {
+  width: 148px;
+  height: 142px;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
+}
+
+.router-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.router-hero-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ios-text);
+  line-height: 1.15;
+}
+
+.router-hero-model {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ios-blue);
+  margin-top: 3px;
+}
+
+.topo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--ios-green-soft);
+  color: var(--ios-green);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.topo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.router-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 9px;
+}
+
+.router-spec-item {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .router-spec-wide { grid-column: span 2; }
+}
+
+.router-spec-item small {
+  display: block;
+  font-size: 11px;
+  color: var(--ios-muted);
+}
+
+.router-spec-item b {
+  display: block;
+  font-size: 13px;
+  color: var(--ios-text);
+  margin-top: 3px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.topo-mono {
+  font-family: var(--ios-mono);
+}
+
+/* Crisp icons inside Wireless / Interfaces / Overview */
+.ifacebox img,
+.ifacebadge img,
+.cbi-section img[src*="/icons/"] {
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+@media (max-width: 860px) {
+  .ios-menu-btn { display: inline-flex; }
+  ul.nav#topmenu { display: none !important; }
+  h2 { font-size: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Header Live Speed Pill */
+#indicators > a.ios-hdr-speed {
+  width: auto !important;
+  height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  font-weight: 600 !important;
+  color: var(--ios-text-2) !important;
+  gap: 6px;
+  text-decoration: none !important;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+#indicators > a.ios-hdr-speed::before {
+  display: none !important;
+}
+
+#indicators > a.ios-hdr-speed:hover {
+  border-color: var(--ios-blue) !important;
+  color: var(--ios-text) !important;
+}
+
+.ios-hdr-speed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ios-green);
+  opacity: 0.7;
+}
+
+#indicators > a.ios-hdr-speed.is-active .ios-hdr-speed-dot {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--ios-green);
+}
+
+.ios-hdr-dl { color: var(--ios-cyan, #64D2FF); }
+.ios-hdr-sep { color: var(--ios-muted); opacity: 0.5; }
+.ios-hdr-ul { color: var(--ios-green); }
+
+@media (max-width: 860px) {
+  #indicators > a.ios-hdr-speed { display: none !important; }
+}

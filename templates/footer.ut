@@ -1,0 +1,66 @@
+{#
+ luci-theme-ios footer template
+-#}
+
+		{% if (!blank_page): %}
+		</div>
+		<footer class="ios-footer">
+			<div class="ios-footer-inner">
+				<span class="ios-footer-meta">
+					Powered by
+					<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
+						{{ version.luciname }} ({{ version.luciversion }})</a>
+					/
+					<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
+						{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>
+					{% if (lua_active): %}
+						/ {{ _('Lua compatibility mode active') }}
+					{% endif %}
+				</span>
+				<div class="ios-footer-right">
+					<ul class="breadcrumb" id="modemenu" style="display:none"></ul>
+					<div class="ios-theme-seg" role="group" aria-label="Appearance">
+						<button type="button" data-theme="dark">Dark</button>
+						<button type="button" data-theme="light">Light</button>
+						<button type="button" data-theme="device">Auto</button>
+					</div>
+				</div>
+			</div>
+		</footer>
+		<script>
+			document.querySelectorAll('.ios-theme-seg button').forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					if (window.__iosSetTheme) window.__iosSetTheme(btn.dataset.theme);
+				});
+			});
+			(function() {
+				var v = '4.1.1';
+				if (window.L && typeof L.resource === 'function') {
+					var origRes = L.resource.bind(L);
+					L.resource = function(path) {
+						var res = origRes(path);
+						if (typeof res === 'string' && res.indexOf('/icons/') !== -1 && res.indexOf('?') === -1)
+							return res + '?v=' + v;
+						return res;
+					};
+				}
+				var target = '{{ media }}/images/router-jio.png?v=' + v;
+				var fixImgs = function() {
+					document.querySelectorAll('img[src*="router-jio.png"]').forEach(function(img) {
+						if (img.getAttribute('src') !== target) img.setAttribute('src', target);
+					});
+					document.querySelectorAll('img[src*="/resources/icons/"]').forEach(function(img) {
+						var s = img.getAttribute('src') || '';
+						if (s.indexOf('v=' + v) === -1) {
+							img.setAttribute('src', s.split('?')[0] + '?v=' + v);
+						}
+					});
+				};
+				fixImgs();
+				new MutationObserver(fixImgs).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+			})();
+			L.require('menu-ios');
+		</script>
+		{% endif %}
+	</body>
+</html>

@@ -1,0 +1,160 @@
+{#
+ luci-theme-ios:
+ Apple iOS / OLED Dark & Light theme for OpenWrt LuCI
+ Derived from luci-theme-bootstrap UT template (Apache-2.0)
+-#}
+
+{%
+	import { getuid, getspnam } from 'luci.core';
+
+	const boardinfo = prefetched_boardinfo ?? (ubus.call('system', 'board') ?? {});
+	const hostname = striptags(boardinfo.hostname ?? '?');
+	const page_segs = length(ctx?.request_path) ? ctx.request_path : (ctx?.path || []);
+	const page = join('-', page_segs);
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-darkmode="true">
+	<head>
+		<meta charset="utf-8">
+		<title>{{ dispatched?.title ? `${striptags(_(dispatched.title))} - ` : '' }}{{ hostname }}</title>
+		<script>
+			(function() {
+				const getPref = () => localStorage.getItem('ios.theme') || 'dark';
+				const resolveDark = (pref) => pref === 'dark' || (pref === 'device' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				const apply = (pref) => {
+					const isDark = resolveDark(pref);
+					document.documentElement.setAttribute('data-darkmode', String(isDark));
+					document.documentElement.setAttribute('data-ios-theme', pref);
+				};
+				window.__iosSetTheme = (pref) => {
+					const valid = ['dark', 'light', 'device'].includes(pref) ? pref : 'dark';
+					const prev = document.documentElement.getAttribute('data-darkmode');
+					const next = String(resolveDark(valid));
+					localStorage.setItem('ios.theme', valid);
+					if (prev !== null && prev !== next && document.startViewTransition &&
+						!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+						document.startViewTransition(() => apply(valid));
+					} else {
+						apply(valid);
+					}
+					document.querySelectorAll('.ios-theme-seg button').forEach(btn => {
+						btn.classList.toggle('active', btn.dataset.theme === valid);
+					});
+				};
+				apply(getPref());
+				window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+					if (getPref() === 'device') apply('device');
+				});
+				document.addEventListener('DOMContentLoaded', () => window.__iosSetTheme(getPref()));
+			})();
+		</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+		<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+		<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+		<meta name="color-scheme" content="dark light">
+		<meta name="darkreader-lock">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+		<meta name="apple-mobile-web-app-title" content="{{ hostname }}">
+		{% if (blank_page): %}
+		<link rel="stylesheet" href="{{ media }}/login.css?v=4.1.1">
+		{% else %}
+		<link rel="stylesheet" href="{{ media }}/base.css?v=4.1.1">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=4.1.1">
+		<link rel="stylesheet" href="{{ media }}/ios-addons.css?v=4.1.1">
+		{% endif %}
+		<link rel="manifest" href="{{ media }}/images/app.webmanifest?v=4.1.1">
+		<link rel="icon" href="{{ media }}/images/logo.svg" sizes="any" type="image/svg+xml">
+		<link rel="icon" href="{{ media }}/images/favicon.ico" sizes="32x32">
+		<link rel="apple-touch-icon" href="{{ media }}/images/apple-touch-icon.png">
+		{% if (dispatched?.css): %}
+		<link rel="stylesheet" href="{{ resource }}/{{ dispatched.css }}">
+		{% endif %}
+		{% if (css): %}
+		<style title="text/css">{{ css }}</style>
+		{% endif %}
+		{% if (!blank_page): %}
+		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+		{% endif %}
+		<script src="{{ resource }}/cbi.js?v=1.1.0"></script>
+	</head>
+
+	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(dispatched?.title ?? ''), true) }}" data-page="{{ entityencode(page, true) }}">
+		{% if (!blank_page): %}
+		<header class="ios-header">
+			<div class="ios-header-inner">
+				<div class="ios-header-left">
+					<button class="ios-menu-btn" id="ios-mobile-toggle" type="button" aria-label="{{ _('Navigation') }}" aria-expanded="false">
+						<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+							<line x1="4" y1="7" x2="20" y2="7"/>
+							<line x1="4" y1="12" x2="20" y2="12"/>
+							<line x1="4" y1="17" x2="20" y2="17"/>
+						</svg>
+					</button>
+					<a class="brand" href="{{ dispatcher.build_url('admin/ios/overview') }}">
+						<span class="ios-brand-wifi" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+								<path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+								<path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+								<circle cx="12" cy="19.5" r="1" fill="currentColor"/>
+							</svg>
+						</span>
+						<span>{{ hostname }}</span>
+					</a>
+				</div>
+				<ul class="nav" id="topmenu" style="display:none"></ul>
+				<div id="indicators" class="pull-right"></div>
+			</div>
+		</header>
+
+		<div class="ios-mobile-drawer" id="ios-mobile-drawer" aria-hidden="true">
+			<div class="ios-mobile-backdrop" id="ios-mobile-backdrop"></div>
+			<nav class="ios-mobile-sheet" aria-label="{{ _('Navigation') }}">
+				<div class="ios-mobile-sheet-head">
+					<span class="ios-mobile-title">{{ hostname }}</span>
+					<button class="ios-close-btn" id="ios-mobile-close" type="button" aria-label="{{ _('Close') }}">✕</button>
+				</div>
+				<ul class="ios-mobile-nav" id="ios-mobile-nav"></ul>
+				<div class="ios-mobile-sheet-foot">
+					<div class="ios-theme-seg" role="group" aria-label="Appearance">
+						<button type="button" data-theme="dark">Dark</button>
+						<button type="button" data-theme="light">Light</button>
+						<button type="button" data-theme="device">Auto</button>
+					</div>
+				</div>
+			</nav>
+		</div>
+
+		<div id="maincontent" class="container">
+			{% if (getuid() == 0 && getspnam('root')?.pwdp === ''): %}
+				<div class="alert-message warning">
+					<h4>{{ _('No password set!') }}</h4>
+					<p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
+					{% if (dispatcher.lookup("admin/system/admin")): %}
+					  <div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/admin") }}">{{ _('Go to password configuration...') }}</a></div>
+					{% endif %}
+				</div>
+			{% endif %}
+
+			{% if (boardinfo.rootfs_type == "initramfs"): %}
+				<div class="alert-message warning">
+					<h4>{{ _('System running in recovery (initramfs) mode.') }}</h4>
+					<p>{{ _('No changes to settings will be stored and are lost after rebooting. This mode should only be used to install a firmware upgrade') }}</p>
+					{% if (dispatcher.lookup("admin/system/flash")): %}
+					  <div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/flash") }}">{{ _('Go to firmware upgrade...') }}</a></div>
+					{% endif %}
+				</div>
+			{% endif %}
+
+			<noscript>
+				<div class="alert-message warning">
+					<h4>{{ _('JavaScript required!') }}</h4>
+					<p>{{ _('You must enable JavaScript in your browser or LuCI will not work properly.') }}</p>
+				</div>
+			</noscript>
+
+			<div id="tabmenu" style="display:none"></div>
+		{% endif %}

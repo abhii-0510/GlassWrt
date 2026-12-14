@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "Uninstalling iOS Theme & restoring LuCI Bootstrap theme..."
+echo "Uninstalling GlassWrt & restoring LuCI Bootstrap theme..."
 
 if command -v uci >/dev/null 2>&1; then
 	uci delete luci.themes.iOS 2>/dev/null || true

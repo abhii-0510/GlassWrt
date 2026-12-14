@@ -3,7 +3,7 @@ set -e
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
-echo "Installing iOS Theme & Dashboard Suite for OpenWrt LuCI..."
+echo "Installing GlassWrt (luci-theme-glasswrt) for OpenWrt LuCI..."
 
 mkdir -p \
 	/usr/share/luci/menu.d \

@@ -60,13 +60,13 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="apple-mobile-web-app-title" content="{{ hostname }}">
 		{% if (blank_page): %}
-		<link rel="stylesheet" href="{{ media }}/login.css?v=4.3.0">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=4.4.0">
 		{% else %}
-		<link rel="stylesheet" href="{{ media }}/base.css?v=4.3.0">
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=4.3.0">
-		<link rel="stylesheet" href="{{ media }}/ios-addons.css?v=4.3.0">
+		<link rel="stylesheet" href="{{ media }}/base.css?v=4.4.0">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=4.4.0">
+		<link rel="stylesheet" href="{{ media }}/ios-addons.css?v=4.4.0">
 		{% endif %}
-		<link rel="manifest" href="{{ media }}/images/app.webmanifest?v=4.3.0">
+		<link rel="manifest" href="{{ media }}/images/app.webmanifest?v=4.4.0">
 		<link rel="icon" href="{{ media }}/images/logo.svg" sizes="any" type="image/svg+xml">
 		<link rel="icon" href="{{ media }}/images/favicon.ico" sizes="32x32">
 		<link rel="apple-touch-icon" href="{{ media }}/images/apple-touch-icon.png">

@@ -99,6 +99,17 @@
 }
 
 @media (max-width: 680px) {
+  .ios-seg {
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+  }
+  .ios-seg button {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+    font-size: 12px;
+    text-align: center;
+  }
   .ios-grid-top,
   .ios-grid-2,
   .ios-grid-3 { grid-template-columns: 1fr; }

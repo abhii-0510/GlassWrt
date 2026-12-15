@@ -20,7 +20,7 @@ return baseclass.extend({
 		this.bindMobileDrawer();
 		this.ensureRefreshIndicator();
 		this.mountHeaderTools();
-		this.enhanceWanIcons();
+		this.observeView();
 		ui.menu.load().then((tree) => this.render(tree));
 	},
 
@@ -79,10 +79,11 @@ return baseclass.extend({
 		}
 	},
 
-	enhanceWanIcons() {
+	observeView() {
 		const page = document.body?.dataset?.page || '';
-		if (page !== 'admin-network-network' && page !== 'admin-status-overview') return;
+		const wanPage = (page === 'admin-network-network' || page === 'admin-status-overview');
 		const applyWanIcons = () => {
+			if (!wanPage) return;
 			document.querySelectorAll('.ifacebox').forEach((box) => {
 				const headTxt = (box.querySelector('.ifacebox-head')?.textContent || '').trim().toLowerCase();
 				const body = box.querySelector('.ifacebox-body');
@@ -99,13 +100,40 @@ return baseclass.extend({
 				}
 			});
 		};
-		applyWanIcons();
+		const labelMobileTables = () => {
+			document.querySelectorAll('.table').forEach((tbl) => {
+				if (tbl.classList.contains('ios-kv-table')) return;
+				const hdrRow = tbl.querySelector('.tr.table-titles, thead > tr');
+				if (!hdrRow) {
+					const firstRow = tbl.querySelector('.tr, tbody > tr');
+					if (firstRow && firstRow.children.length === 2 && !firstRow.classList.contains('cbi-section-table-titles') && !firstRow.querySelector('.cbi-section-actions')) {
+						tbl.classList.add('ios-kv-table');
+					}
+					return;
+				}
+				const headers = Array.from(hdrRow.children).map((th) => (th.textContent || '').trim());
+				tbl.querySelectorAll('.tr, tbody > tr').forEach((tr) => {
+					if (tr === hdrRow || tr.classList.contains('table-titles') || tr.classList.contains('cbi-section-table-titles') || tr.classList.contains('placeholder')) return;
+					Array.from(tr.children).forEach((td, idx) => {
+						const lbl = headers[idx];
+						if (lbl && !td.dataset.thLabel && !td.classList.contains('cbi-section-actions')) {
+							td.dataset.thLabel = lbl;
+						}
+					});
+				});
+			});
+		};
+		const run = () => {
+			applyWanIcons();
+			labelMobileTables();
+		};
+		run();
 		const target = document.getElementById('view') || document.body;
 		let scheduled = false;
 		new MutationObserver(() => {
 			if (scheduled) return;
 			scheduled = true;
-			requestAnimationFrame(() => { scheduled = false; applyWanIcons(); });
+			requestAnimationFrame(() => { scheduled = false; run(); });
 		}).observe(target, { childList: true, subtree: true });
 	},
 

@@ -393,10 +393,11 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
   border-right: 1px solid var(--ios-border);
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translateX(-102%);
-  transition: transform 0.38s var(--ios-sheet-ease);
+  transition: transform 0.32s var(--ios-sheet-ease);
 }
 
 .ios-mobile-drawer.open .ios-mobile-sheet {
@@ -443,11 +444,12 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 
 .ios-mobile-sub li a {
   display: block;
-  padding: 9px 12px;
+  padding: 11px 12px;
   border-radius: 10px;
   color: var(--ios-text);
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
+  touch-action: manipulation;
 }
 
 .ios-mobile-sub li.active a { font-weight: 700; }
@@ -556,8 +558,11 @@ fieldset.cbi-section {
   border-radius: var(--ios-radius) !important;
   padding: 18px 20px !important;
   margin-bottom: 16px !important;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   box-shadow: var(--ios-shadow) !important;
-  animation: iosSlideUp 0.36s var(--ios-spring) both;
+  animation: iosSlideUp 0.3s var(--ios-spring) both;
 }
 
 .cbi-section .cbi-section {
@@ -1163,6 +1168,94 @@ ul.breadcrumb#modemenu li.active a {
   .ios-menu-btn { display: inline-flex; }
   ul.nav#topmenu { display: none !important; }
   h2 { font-size: 26px; }
+  #indicators > a.ios-hdr-speed {
+    height: 29px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 720px) {
+  header.ios-header {
+    padding-top: env(safe-area-inset-top, 0px) !important;
+  }
+  .ios-header-inner {
+    padding: 8px 12px;
+    gap: 8px;
+    min-height: 50px;
+  }
+  .ios-brand-pill {
+    padding: 4px 10px 4px 6px;
+    font-size: 14px;
+  }
+  .ios-brand-logo {
+    width: 22px;
+    height: 22px;
+  }
+  #maincontent.container {
+    padding: 14px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .cbi-section,
+  fieldset.cbi-section {
+    padding: 14px !important;
+    border-radius: 18px !important;
+  }
+  .cbi-value {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cbi-value-title {
+    width: 100% !important;
+    text-align: left !important;
+    padding: 0 !important;
+  }
+  .cbi-value-field {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="email"],
+  input[type="url"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .td.cbi-section-actions > div {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cbi-page-actions {
+    padding: 12px !important;
+    justify-content: stretch !important;
+  }
+  .cbi-page-actions > * {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .router-hero-visual { padding: 10px; }
+  .router-hero-img { width: 112px; height: 108px; }
+  #modal_overlay > .modal {
+    width: calc(100vw - 24px) !important;
+    max-width: none !important;
+    margin: 12px auto !important;
+    padding: 16px !important;
+    border-radius: 20px !important;
+  }
+  footer .ios-footer-inner {
+    padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (max-width: 375px) {
+  .ios-hdr-sep,
+  .ios-hdr-ul { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1214,7 +1307,3 @@ ul.breadcrumb#modemenu li.active a {
 .ios-hdr-dl { color: var(--ios-cyan, #64D2FF); }
 .ios-hdr-sep { color: var(--ios-muted); opacity: 0.5; }
 .ios-hdr-ul { color: var(--ios-green); }
-
-@media (max-width: 860px) {
-  #indicators > a.ios-hdr-speed { display: none !important; }
-}

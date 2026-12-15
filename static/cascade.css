@@ -1303,9 +1303,10 @@ ul.breadcrumb#modemenu li.active a {
   }
   .table:not(.ios-kv-table) .tr:not(.table-titles):not(.cbi-section-table-titles) > .td {
     display: flex !important;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 4px 10px;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
@@ -1320,11 +1321,29 @@ ul.breadcrumb#modemenu li.active a {
     text-align: left !important;
     display: block !important;
   }
+  .table:not(.ios-kv-table) .tr:not(.table-titles):not(.cbi-section-table-titles) > .td:first-child:not([data-th-label]) {
+    display: flex !important;
+    justify-content: flex-start !important;
+    align-items: center;
+  }
   .ifacebox .ifacebox-body {
     line-height: 1.75;
     word-break: break-word;
   }
-  .table:not(.ios-kv-table) .tr:not(.table-titles):not(.cbi-section-table-titles) > .td[data-th-label]::before {
+  .ifacebox .ifacebox-body .ifacebadge {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+  }
+  .ifacebox .ifacebox-body img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+  .table:not(.ios-kv-table) .tr > .td[data-th-label]::before {
     content: attr(data-th-label);
     font-size: 11px;
     font-weight: 600;
@@ -1345,9 +1364,17 @@ ul.breadcrumb#modemenu li.active a {
   }
   .table:not(.ios-kv-table) .tr > .td.cbi-section-actions > div {
     width: 100%;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
     gap: 6px;
+  }
+  .table:not(.ios-kv-table) .tr > .td.cbi-section-actions > div > .btn,
+  .table:not(.ios-kv-table) .tr > .td.cbi-section-actions > div > button {
+    width: 100%;
+    padding: 7px 6px !important;
+    font-size: 12.5px !important;
+    justify-content: center;
+    text-align: center;
   }
   .table:not(.ios-kv-table) .tr > .td:has(> .ifacebox),
   .table:not(.ios-kv-table) .tr > .td:has(> .ifacebadge) {

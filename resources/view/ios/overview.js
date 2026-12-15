@@ -295,7 +295,9 @@ return view.extend({
 		const memPct = mem.total ? Math.round((mem.used / mem.total) * 100) : 0;
 		const tempC = tel?.thermal?.[0]?.celsius;
 		const conntrack = tel?.conntrack || {};
-		const cpuSpan = E('span', { style: 'color:var(--ios-text);font-weight:600' }, ['—']);
+		const cores = Math.max(1, Object.keys(tel?.cpus || {}).filter((k) => /^cpu[0-9]+$/.test(k)).length);
+		const initCpu = Math.min(100, ((Number(tel?.load?.[0]) || 0) / cores) * 100);
+		const cpuSpan = E('span', { style: 'color:var(--ios-text);font-weight:600' }, [`${initCpu.toFixed(1)}%`]);
 		const tempSpan = E('span', { style: 'color:var(--ios-text);font-weight:600' }, [tempC != null ? `${tempC} °C` : '—']);
 		const memSpan = E('span', { style: 'color:var(--ios-text);font-weight:600' }, [
 			`${charts.fmtBytes(mem.used)} / ${charts.fmtBytes(mem.total)} (${memPct}%)`

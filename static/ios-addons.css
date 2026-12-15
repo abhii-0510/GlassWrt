@@ -98,40 +98,6 @@
   .ios-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 680px) {
-  .ios-seg {
-    flex-wrap: wrap;
-    width: 100%;
-    overflow: visible;
-  }
-  .ios-seg button {
-    flex: 1 1 auto;
-    padding: 6px 10px;
-    font-size: 12px;
-    text-align: center;
-  }
-  .ios-grid-top,
-  .ios-grid-2,
-  .ios-grid-3 { grid-template-columns: 1fr; }
-  .ios-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ios-page { gap: 12px; }
-  .ios-page-title { font-size: 26px; }
-  .ios-page-head input[type="search"] { width: 100%; min-width: 0 !important; flex: 1 1 100%; }
-  .ios-card { padding: 14px; border-radius: 18px; }
-  .ios-card .ios-metric { font-size: 25px !important; }
-  .ios-grid-4 .ios-card > div[style*="display:flex"] { flex-direction: column; align-items: flex-start !important; gap: 8px !important; }
-  .ios-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  .ios-qa-btn { padding: 10px 11px; gap: 8px; font-size: 12.5px; line-height: 1.25; border-radius: 14px; }
-  .ios-qa-btn .ios-app-ico { width: 28px; height: 28px; border-radius: 8px; }
-  .ios-qa-btn > span:last-child { min-width: 0; word-break: normal; }
-  .ios-topo-wrap { padding: 12px; border-radius: 18px; }
-  .ios-node-card { width: 100%; min-width: 0; padding: 12px; }
-  .ios-client-grid { grid-template-columns: 1fr; gap: 10px; }
-  .ios-hs-form .ios-hs-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .ios-mini-btn { padding: 7px 12px; font-size: 12.5px; }
-  .ios-pass-stamp { right: 14px; top: 64px; font-size: 10px; }
-}
-
 /* Cards */
 .ios-card {
   background: var(--ios-card);
@@ -948,4 +914,49 @@
 .ios-mini-btn.danger {
   color: var(--ios-red);
   border-color: rgba(255, 69, 58, 0.35);
+}
+
+@media (max-width: 680px) {
+  .ios-seg {
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+  }
+  .ios-seg button {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .ios-grid-top,
+  .ios-grid-2,
+  .ios-grid-3 { grid-template-columns: 1fr; }
+  .ios-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ios-page { gap: 12px; }
+  .ios-page-title { font-size: 26px; }
+  .ios-page-head input[type="search"] { width: 100%; min-width: 0 !important; flex: 1 1 100%; }
+  .ios-card { padding: 14px; border-radius: 18px; }
+  .ios-card-head { flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ios-list-row { gap: 10px; }
+  .ios-list-title,
+  .ios-list-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: break-word;
+    line-height: 1.32;
+  }
+  .ios-list-right { flex-shrink: 0; text-align: right; font-size: 13px; }
+  .ios-card .ios-metric { font-size: 25px !important; }
+  .ios-grid-4 .ios-card > div[style*="display:flex"] { flex-direction: column; align-items: flex-start !important; gap: 8px !important; }
+  .ios-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .ios-qa-btn { padding: 10px 11px; gap: 8px; font-size: 12.5px; line-height: 1.25; border-radius: 14px; }
+  .ios-qa-btn .ios-app-ico { width: 28px; height: 28px; border-radius: 8px; }
+  .ios-qa-btn > span:last-child { min-width: 0; word-break: normal; }
+  .ios-topo-wrap { padding: 12px; border-radius: 18px; }
+  .ios-node-card { width: 100%; min-width: 0; padding: 12px; }
+  .ios-client-grid { grid-template-columns: 1fr; gap: 10px; }
+  .ios-hs-form .ios-hs-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .ios-mini-btn { padding: 7px 12px; font-size: 12.5px; }
+  .ios-pass-stamp { right: 14px; top: 64px; font-size: 10px; }
 }

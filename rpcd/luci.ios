@@ -323,10 +323,148 @@ function getAdguardBase() {
 	return length(lanIp) ? `http://${lanIp}:3000` : 'http://127.0.0.1:3000';
 }
 
+const USAGE_RAM = '/tmp/ios-usage.json';
+const USAGE_FLASH = '/etc/ios-usage.json';
+
+function clampResetDay(d) {
+	const n = int(d) || 1;
+	return n < 1 ? 1 : (n > 28 ? 28 : n);
+}
+
+function getBillingPeriod(resetDay) {
+	const tm = localtime();
+	if (!tm || tm.year < 2024) return null;
+	let y = tm.year;
+	let m = tm.mon;
+	if (tm.mday < resetDay) {
+		m--;
+		if (m < 1) { m = 12; y--; }
+	}
+	return sprintf('%04d-%02d', y, m);
+}
+
+function loadUsageState() {
+	for (let p in [USAGE_RAM, USAGE_FLASH]) {
+		try {
+			const raw = readfile(p);
+			if (raw && length(raw)) {
+				const parsed = json(raw);
+				if (type(parsed) == 'object') {
+					return {
+						initialized: !!parsed.initialized,
+						period: '' + (parsed.period || ''),
+						reset_day: clampResetDay(parsed.reset_day ?? 1),
+						rx_total: +parsed.rx_total || 0,
+						tx_total: +parsed.tx_total || 0,
+						last_iface: '' + (parsed.last_iface || ''),
+						last_rx: +parsed.last_rx || 0,
+						last_tx: +parsed.last_tx || 0,
+						last_flash_save: +parsed.last_flash_save || 0
+					};
+				}
+			}
+		} catch (e) {}
+	}
+	return {
+		initialized: false,
+		period: '',
+		reset_day: 1,
+		rx_total: 0,
+		tx_total: 0,
+		last_iface: '',
+		last_rx: 0,
+		last_tx: 0,
+		last_flash_save: 0
+	};
+}
+
+function saveUsageState(st, writeFlash) {
+	const out = sprintf('%J', st);
+	try { writefile(USAGE_RAM, out); } catch (e) {}
+	if (writeFlash) {
+		st.last_flash_save = time();
+		try { writefile(USAGE_FLASH, sprintf('%J', st)); } catch (e) {}
+	}
+}
+
+function syncMonthlyUsage(pn, forceFlash) {
+	const st = loadUsageState();
+	const resetDay = clampResetDay(st.reset_day);
+	const curPeriod = getBillingPeriod(resetDay);
+	const wanIf = pn.default_wan_iface || '';
+	const cur = length(wanIf) ? pn.net?.[wanIf] : null;
+
+	if (curPeriod && length(st.period) && st.period != curPeriod) {
+		st.rx_total = 0;
+		st.tx_total = 0;
+		st.period = curPeriod;
+		st.last_iface = wanIf;
+		st.last_rx = cur ? (+cur.rx_bytes || 0) : 0;
+		st.last_tx = cur ? (+cur.tx_bytes || 0) : 0;
+		st.initialized = true;
+		saveUsageState(st, true);
+	} else if (!st.initialized) {
+		st.initialized = true;
+		st.period = curPeriod || '';
+		st.last_iface = wanIf;
+		st.last_rx = cur ? (+cur.rx_bytes || 0) : 0;
+		st.last_tx = cur ? (+cur.tx_bytes || 0) : 0;
+		st.rx_total = st.last_rx;
+		st.tx_total = st.last_tx;
+		saveUsageState(st, true);
+	} else {
+		let changed = false;
+		if (!length(st.period) && curPeriod) {
+			st.period = curPeriod;
+			changed = true;
+		}
+		if (cur) {
+			const cRx = +cur.rx_bytes || 0;
+			const cTx = +cur.tx_bytes || 0;
+			if (st.last_iface == wanIf) {
+				const rxD = (cRx >= st.last_rx) ? (cRx - st.last_rx) : cRx;
+				const txD = (cTx >= st.last_tx) ? (cTx - st.last_tx) : cTx;
+				if (rxD > 0 || txD > 0) {
+					st.rx_total += rxD;
+					st.tx_total += txD;
+					changed = true;
+				}
+				st.last_rx = cRx;
+				st.last_tx = cTx;
+			} else {
+				const prev = length(st.last_iface) ? pn.net?.[st.last_iface] : null;
+				if (prev) {
+					const prx = (+prev.rx_bytes || 0) >= st.last_rx ? ((+prev.rx_bytes || 0) - st.last_rx) : 0;
+					const ptx = (+prev.tx_bytes || 0) >= st.last_tx ? ((+prev.tx_bytes || 0) - st.last_tx) : 0;
+					st.rx_total += prx;
+					st.tx_total += ptx;
+				}
+				st.last_iface = wanIf;
+				st.last_rx = cRx;
+				st.last_tx = cTx;
+				changed = true;
+			}
+		}
+		const nowSec = time();
+		const needFlash = forceFlash || ((nowSec - (st.last_flash_save || 0)) >= 900);
+		if (changed || needFlash)
+			saveUsageState(st, needFlash);
+	}
+
+	return {
+		period: st.period || curPeriod || '',
+		reset_day: resetDay,
+		rx_bytes: st.rx_total,
+		tx_bytes: st.tx_total,
+		total_bytes: st.rx_total + st.tx_total
+	};
+}
+
 const methods = {
 	telemetry: {
 		call: function() {
 			const pn = parsePortsAndNet();
+			const monthly = syncMonthlyUsage(pn, false);
 			const loadRaw = trim(readfile('/proc/loadavg') ?? '');
 			const loadParts = split(loadRaw, /[ \t]+/);
 			const uptimeRaw = trim(readfile('/proc/uptime') ?? '');
@@ -345,8 +483,68 @@ const methods = {
 				load: slice(loadParts, 0, 3),
 				uptime: uptimeParts[0] ? +uptimeParts[0] : 0,
 				default_wan_iface: pn.default_wan_iface,
+				monthly,
 				net: pn.net,
 				ports: pn.ports
+			};
+		}
+	},
+
+	usage_checkpoint: {
+		call: function() {
+			const monthly = syncMonthlyUsage(parsePortsAndNet(), true);
+			return { ok: true, monthly };
+		}
+	},
+
+	set_usage_config: {
+		args: { reset_day: 1, reset_now: false },
+		call: function(req) {
+			const pn = parsePortsAndNet();
+			const st = loadUsageState();
+			const day = clampResetDay(req.args?.reset_day ?? st.reset_day ?? 1);
+			st.reset_day = day;
+			const curPeriod = getBillingPeriod(day);
+			if (curPeriod) st.period = curPeriod;
+			if (req.args?.reset_now) {
+				const wanIf = pn.default_wan_iface || '';
+				const cur = length(wanIf) ? pn.net?.[wanIf] : null;
+				st.rx_total = 0;
+				st.tx_total = 0;
+				st.last_iface = wanIf;
+				st.last_rx = cur ? (+cur.rx_bytes || 0) : 0;
+				st.last_tx = cur ? (+cur.tx_bytes || 0) : 0;
+				st.initialized = true;
+			}
+			saveUsageState(st, true);
+
+			// Keep nlbwmon database_interval synchronized with reset_day
+			try {
+				const u = cursor();
+				let nlSec = null;
+				u.foreach('nlbwmon', 'nlbwmon', (s) => { if (!nlSec) nlSec = s['.name']; });
+				if (nlSec) {
+					u.set('nlbwmon', nlSec, 'database_interval', sprintf('%d', day));
+					u.commit('nlbwmon');
+					if (req.args?.reset_now) {
+						const p = popen('/etc/init.d/nlbwmon stop >/dev/null 2>&1; rm -f /etc/nlbwmon/*.db* /var/lib/nlbwmon/*.db*; /etc/init.d/nlbwmon start >/dev/null 2>&1 &', 'r');
+						if (p) p.close();
+					} else {
+						const p = popen('/etc/init.d/nlbwmon reload >/dev/null 2>&1 &', 'r');
+						if (p) p.close();
+					}
+				}
+			} catch (e) {}
+
+			return {
+				ok: true,
+				monthly: {
+					period: st.period,
+					reset_day: day,
+					rx_bytes: st.rx_total,
+					tx_bytes: st.tx_total,
+					total_bytes: st.rx_total + st.tx_total
+				}
 			};
 		}
 	},
@@ -607,6 +805,7 @@ const methods = {
 			saveHotspots(saved);
 
 			if (!saveOnly) {
+				syncMonthlyUsage(parsePortsAndNet(), true);
 				const u = cursor();
 				let targetSec = 'wwan';
 				u.foreach('wireless', 'wifi-iface', (s) => {
@@ -651,11 +850,13 @@ const methods = {
 		call: function(req) {
 			const act = '' + (req.args?.action || '');
 			if (act == 'restart_wifi') {
+				syncMonthlyUsage(parsePortsAndNet(), true);
 				const p = popen('/sbin/wifi reload >/dev/null 2>&1 &', 'r');
 				if (p) p.close();
 				return { ok: true, message: 'Wi-Fi radios reloading' };
 			}
 			if (act == 'reconnect_wan') {
+				syncMonthlyUsage(parsePortsAndNet(), true);
 				const defWan = getDefaultWanIface();
 				const p = popen('/sbin/ifup wwan >/dev/null 2>&1; /sbin/ifup wan >/dev/null 2>&1 &', 'r');
 				if (p) p.close();

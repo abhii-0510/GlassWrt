@@ -32,7 +32,9 @@
 					"guest_save",
 					"hotspot_connect",
 					"hotspot_remove",
-					"quick_action"
+					"quick_action",
+					"usage_checkpoint",
+					"set_usage_config"
 				]
 			},
 			"uci": [ "wireless" ]

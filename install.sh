@@ -74,10 +74,54 @@ if command -v uci >/dev/null 2>&1; then
 	uci set luci.themes.iOS='/luci-static/ios'
 	uci set luci.main.mediaurlbase='/luci-static/ios'
 	uci commit luci
+
+	# Make nlbwmon per-device/protocol traffic survive reboots and reset monthly
+	if uci -q get nlbwmon.@nlbwmon[0] >/dev/null 2>&1; then
+		mkdir -p /etc/nlbwmon
+		command -v nlbw >/dev/null 2>&1 && nlbw -c commit >/dev/null 2>&1 || true
+		if [ -d /var/lib/nlbwmon ]; then
+			for f in /var/lib/nlbwmon/*.db*; do
+				[ -f "$f" ] && cp -n "$f" /etc/nlbwmon/ 2>/dev/null || true
+			done
+		fi
+		uci set nlbwmon.@nlbwmon[0].database_directory='/etc/nlbwmon'
+		uci set nlbwmon.@nlbwmon[0].commit_interval='1h'
+		uci set nlbwmon.@nlbwmon[0].database_compress='1'
+		if [ -z "$(uci -q get nlbwmon.@nlbwmon[0].database_interval)" ]; then
+			uci set nlbwmon.@nlbwmon[0].database_interval='1'
+		fi
+		uci commit nlbwmon
+	fi
 fi
+
+# Install reboot-persistence checkpoint init script + 30-min cron sync
+cat << 'EOF' > /etc/init.d/ios-usage
+#!/bin/sh /etc/rc.common
+START=99
+STOP=10
+
+start() {
+	return 0
+}
+
+stop() {
+	ubus call luci.ios usage_checkpoint >/dev/null 2>&1 || true
+	command -v nlbw >/dev/null 2>&1 && nlbw -c commit >/dev/null 2>&1 || true
+}
+EOF
+chmod +x /etc/init.d/ios-usage
+/etc/init.d/ios-usage enable 2>/dev/null || true
+
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
+grep -v 'luci\.ios usage_checkpoint' /etc/crontabs/root > /tmp/.ios_cron.tmp 2>/dev/null || true
+echo '*/30 * * * * ubus call luci.ios usage_checkpoint >/dev/null 2>&1; /usr/sbin/nlbw -c commit >/dev/null 2>&1' >> /tmp/.ios_cron.tmp
+mv -f /tmp/.ios_cron.tmp /etc/crontabs/root
+/etc/init.d/cron reload 2>/dev/null || /etc/init.d/cron restart 2>/dev/null || true
 
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
 /etc/init.d/rpcd restart
+[ -x /etc/init.d/nlbwmon ] && /etc/init.d/nlbwmon restart 2>/dev/null || true
 /etc/init.d/uhttpd restart 2>/dev/null || true
 
 echo "Done! Hard-refresh your router UI (Ctrl+Shift+R)."

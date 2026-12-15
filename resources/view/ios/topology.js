@@ -77,7 +77,7 @@ return view.extend({
 		const wanDev = tel?.default_wan_iface || (activeWan ? (activeWan.getL3Device()?.getName() || activeWan.getDevice()?.getName() || 'wan') : 'wan');
 
 		const wanNet = tel?.net?.[wanDev] || tel?.net?.['br-lan'] || {};
-		const wanTotalBytes = (Number(wanNet.rx_bytes) || 0) + (Number(wanNet.tx_bytes) || 0);
+		const wanTotalBytes = tel?.monthly?.total_bytes ?? ((Number(wanNet.rx_bytes) || 0) + (Number(wanNet.tx_bytes) || 0));
 
 		// Aggregate per-MAC & per-IP traffic from nlbwmon
 		const nlbwCols = nlbw?.columns || [];

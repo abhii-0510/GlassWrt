@@ -2,11 +2,13 @@
 'require view';
 'require rpc';
 'require network';
+'require ui';
 'require iosCharts as charts';
 
 const callHistory = rpc.declare({ object: 'luci.dashboard', method: 'history', params: ['since', 'id'], expect: {} });
 const callTelemetry = rpc.declare({ object: 'luci.ios', method: 'telemetry', expect: {} });
 const callNlbw = rpc.declare({ object: 'luci.ios', method: 'nlbw_stats', expect: {} });
+const callSetUsageConfig = rpc.declare({ object: 'luci.ios', method: 'set_usage_config', params: ['reset_day', 'reset_now'], expect: {} });
 
 function isLanFacing(ifaceName) {
 	return ifaceName === 'br-lan' || /^phy[0-9]+-ap/.test(ifaceName) || /^lan/.test(ifaceName);
@@ -100,6 +102,62 @@ return view.extend({
 		const tempKpi = E('div', { class: 'ios-metric' }, ['—']);
 		const totalDataKpi = E('div', { class: 'ios-metric', style: 'font-size:28px' }, ['—']);
 		const totalDataSub = E('div', { class: 'ios-metric-foot' }, ['—']);
+		const resetDayBtn = E('button', {
+			type: 'button',
+			class: 'ios-mini-btn',
+			style: 'font-size:11px;padding:2px 8px'
+		}, [`Day ${tel?.monthly?.reset_day || 1} ✎`]);
+
+		let latestMonthly = tel?.monthly || { period: '', reset_day: 1, rx_bytes: 0, tx_bytes: 0, total_bytes: 0 };
+		resetDayBtn.addEventListener('click', () => {
+			const sel = E('select', { class: 'ios-hs-input' },
+				Array.from({ length: 28 }, (_, i) => {
+					const d = i + 1;
+					return E('option', { value: String(d), selected: d === (latestMonthly.reset_day || 1) ? 'selected' : null }, [`Day ${d} of every month`]);
+				})
+			);
+			ui.showModal('Monthly Data Reset Schedule', [
+				E('p', { class: 'ios-list-sub', style: 'margin-bottom:10px' }, [
+					'Monthly WAN usage & per-device stats persist across reboots and reset automatically once a month on your selected billing day.'
+				]),
+				E('div', { style: 'margin-bottom:14px' }, [sel]),
+				E('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap' }, [
+					E('button', {
+						type: 'button',
+						class: 'btn danger',
+						click: () => {
+							const d = Number(sel.value) || 1;
+							callSetUsageConfig(d, true).then((r) => {
+								if (r?.monthly) {
+									latestMonthly = r.monthly;
+									resetDayBtn.textContent = `Day ${r.monthly.reset_day} ✎`;
+									totalDataKpi.textContent = charts.fmtBytes(0);
+									totalDataSub.textContent = `${this.selectedIface} (${r.monthly.period}): ↓ 0 B · ↑ 0 B`;
+								}
+								ui.hideModal();
+							});
+						}
+					}, ['Reset Now']),
+					E('div', { style: 'display:flex;gap:8px' }, [
+						E('button', { type: 'button', class: 'btn', click: ui.hideModal }, ['Cancel']),
+						E('button', {
+							type: 'button',
+							class: 'btn primary',
+							click: () => {
+								const d = Number(sel.value) || 1;
+								callSetUsageConfig(d, false).then((r) => {
+									if (r?.monthly) {
+										latestMonthly = r.monthly;
+										resetDayBtn.textContent = `Day ${r.monthly.reset_day} ✎`;
+									}
+									ui.hideModal();
+								});
+							}
+						}, ['Save Schedule'])
+					])
+				])
+			]);
+		});
 
 		const kpiRow = E('div', { class: 'ios-grid-4' }, [
 			E('div', { class: 'ios-card' }, [
@@ -111,7 +169,10 @@ return view.extend({
 				memRingBox
 			]),
 			E('div', { class: 'ios-card' }, [
-				E('div', { class: 'ios-card-kicker' }, ['Total Data Used']),
+				E('div', { class: 'ios-card-head', style: 'margin-bottom:4px' }, [
+					E('span', { class: 'ios-card-kicker' }, ['Total Data Used']),
+					resetDayBtn
+				]),
 				totalDataKpi,
 				totalDataSub
 			]),
@@ -295,12 +356,23 @@ return view.extend({
 				E('div', { class: 'ios-list-sub' }, ['of ' + charts.fmtBytes(mem.total)])
 			]));
 
-			const ifStats = latestTel?.net?.[this.selectedIface] || {};
-			const swapDir = isLanFacing(this.selectedIface);
-			const dlBytes = swapDir ? (ifStats.tx_bytes || 0) : (ifStats.rx_bytes || 0);
-			const ulBytes = swapDir ? (ifStats.rx_bytes || 0) : (ifStats.tx_bytes || 0);
-			totalDataKpi.textContent = charts.fmtBytes(dlBytes + ulBytes);
-			totalDataSub.textContent = `${this.selectedIface}: ↓ ${charts.fmtBytes(dlBytes)} · ↑ ${charts.fmtBytes(ulBytes)}`;
+			if (latestTel?.monthly) {
+				latestMonthly = latestTel.monthly;
+				resetDayBtn.textContent = `Day ${latestMonthly.reset_day || 1} ✎`;
+			}
+			const wanIfaceName = latestTel?.default_wan_iface || tel?.default_wan_iface;
+			if (this.selectedIface === wanIfaceName && latestTel?.monthly) {
+				const m = latestTel.monthly;
+				totalDataKpi.textContent = charts.fmtBytes(m.total_bytes || 0);
+				totalDataSub.textContent = `${this.selectedIface} (${m.period || 'Month'}): ↓ ${charts.fmtBytes(m.rx_bytes || 0)} · ↑ ${charts.fmtBytes(m.tx_bytes || 0)}`;
+			} else {
+				const ifStats = latestTel?.net?.[this.selectedIface] || {};
+				const swapDir = isLanFacing(this.selectedIface);
+				const dlBytes = swapDir ? (ifStats.tx_bytes || 0) : (ifStats.rx_bytes || 0);
+				const ulBytes = swapDir ? (ifStats.rx_bytes || 0) : (ifStats.tx_bytes || 0);
+				totalDataKpi.textContent = charts.fmtBytes(dlBytes + ulBytes);
+				totalDataSub.textContent = `${this.selectedIface}: ↓ ${charts.fmtBytes(dlBytes)} · ↑ ${charts.fmtBytes(ulBytes)}`;
+			}
 
 			const tempC = latestTel?.thermal?.[0]?.celsius;
 			tempKpi.innerHTML = '';

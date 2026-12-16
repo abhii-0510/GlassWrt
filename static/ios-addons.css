@@ -109,8 +109,10 @@
   flex-direction: column;
   justify-content: flex-start;
   min-width: 0;
-  animation: iosCardSpring 0.28s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
-  transition: transform 0.18s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.16s ease;
+  animation: iosCardSpring 0.16s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.25, 1), border-color 0.14s ease;
 }
 
 .ios-card > .ios-chart-box:last-child,
@@ -121,23 +123,23 @@
 
 .ios-grid-top > :nth-child(1),
 .ios-grid-4 > :nth-child(1),
-.ios-grid-2 > :nth-child(1) { animation-delay: 0.02s; }
+.ios-grid-2 > :nth-child(1) { animation-delay: 0.01s; }
 .ios-grid-top > :nth-child(2),
 .ios-grid-4 > :nth-child(2),
-.ios-grid-2 > :nth-child(2) { animation-delay: 0.07s; }
+.ios-grid-2 > :nth-child(2) { animation-delay: 0.03s; }
 .ios-grid-top > :nth-child(3),
-.ios-grid-4 > :nth-child(3) { animation-delay: 0.12s; }
-.ios-grid-4 > :nth-child(4) { animation-delay: 0.17s; }
+.ios-grid-4 > :nth-child(3) { animation-delay: 0.05s; }
+.ios-grid-4 > :nth-child(4) { animation-delay: 0.07s; }
 
 @keyframes iosCardSpring {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.992); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 .ios-anim-line {
   stroke-dasharray: 1400;
   stroke-dashoffset: 1400;
-  animation: iosLineDraw 0.55s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+  animation: iosLineDraw 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
 }
 
 @keyframes iosLineDraw {
@@ -711,17 +713,19 @@
   border-radius: 15px;
   padding: 12px 14px;
   cursor: pointer;
-  animation: iosCardSpring 0.38s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
-  transition: border-color 0.18s ease, transform 0.18s var(--ios-spring, cubic-bezier(0.22, 1, 0.36, 1)), background 0.18s ease;
+  animation: iosCardSpring 0.16s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  transition: border-color 0.14s ease, transform 0.14s cubic-bezier(0.2, 0.9, 0.25, 1), background 0.14s ease;
 }
 
 .ios-client-card:hover {
   border-color: var(--ios-blue);
-  transform: translateY(-2px);
+  transform: translate3d(0, -1px, 0);
 }
 
 .ios-client-card:active {
-  transform: scale(0.975);
+  transform: translate3d(0, 0, 0) scale(0.98);
 }
 
 .ios-signal-bars {
@@ -966,18 +970,27 @@
    ========================================================================== */
 
 .ios-hdr-search {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
-  gap: 8px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--ios-border);
-  background: var(--ios-card);
-  color: var(--ios-muted);
-  font-size: 12px;
-  font-weight: 600;
+  justify-content: center;
+  gap: 7px;
+  width: auto !important;
+  height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--ios-border) !important;
+  background: var(--ios-card) !important;
+  color: var(--ios-muted) !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  font-weight: 600 !important;
   cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease;
+  flex-shrink: 0;
+  transform: translate3d(0, 0, 0);
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.ios-hdr-search::before {
+  display: none !important;
 }
 .ios-hdr-search:hover {
   border-color: var(--ios-blue);

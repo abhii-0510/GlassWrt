@@ -34,7 +34,7 @@
 				});
 			});
 			(function() {
-				var v = '4.6.0';
+				var v = '4.7.0';
 				if (window.L && typeof L.resource === 'function') {
 					var origRes = L.resource.bind(L);
 					L.resource = function(path) {
@@ -45,7 +45,8 @@
 					};
 				}
 				var target = '{{ media }}/images/router-jio.png?v=' + v;
-				var fixImgs = function() {
+				var fixImgs = function(muts) {
+					if (muts && !muts.some(function(m) { return m.addedNodes && m.addedNodes.length; })) return;
 					document.querySelectorAll('img[src*="router-jio.png"]').forEach(function(img) {
 						if (img.getAttribute('src') !== target) img.setAttribute('src', target);
 					});
@@ -57,7 +58,7 @@
 					});
 				};
 				fixImgs();
-				new MutationObserver(fixImgs).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+				new MutationObserver(fixImgs).observe(document.body, { childList: true, subtree: true });
 			})();
 			L.require('menu-ios');
 		</script>

@@ -231,7 +231,9 @@ ul.nav#topmenu > li.dropdown > a::after {
 }
 
 ul.nav#topmenu .dropdown-menu {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -239,14 +241,16 @@ ul.nav#topmenu .dropdown-menu {
   padding: 6px;
   margin: 0;
   list-style: none;
-  background: color-mix(in srgb, var(--ios-card) 96%, transparent) !important;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--ios-card) 98%, transparent) !important;
   border: 1px solid var(--ios-border) !important;
   border-radius: 16px !important;
-  box-shadow: var(--ios-shadow) !important;
+  box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.55) !important;
   z-index: 950;
   transform-origin: top left;
+  transform: translate3d(0, -4px, 0) scale(0.98);
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  transition: opacity 0.13s cubic-bezier(0.2, 0.9, 0.25, 1), transform 0.13s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.13s linear;
 }
 
 ul.nav#topmenu .dropdown-menu::before {
@@ -260,13 +264,10 @@ ul.nav#topmenu .dropdown-menu::before {
 
 ul.nav#topmenu > li.dropdown:hover > .dropdown-menu,
 ul.nav#topmenu > li.dropdown.open > .dropdown-menu {
-  display: block;
-  animation: iosMenuDrop 0.2s var(--ios-spring) both;
-}
-
-@keyframes iosMenuDrop {
-  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 ul.nav#topmenu .dropdown-menu li a {
@@ -307,8 +308,8 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 }
 
 #indicators > span,
-#indicators > a,
-#indicators > button {
+#indicators > a:not(.ios-hdr-speed),
+#indicators > button:not(.ios-hdr-search) {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -325,35 +326,42 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
   cursor: pointer;
   overflow: hidden;
   flex-shrink: 0;
+  transform: translate3d(0, 0, 0);
 }
 
 #indicators > span::before,
-#indicators > a::before,
-#indicators > button::before {
+#indicators > a:not(.ios-hdr-speed)::before,
+#indicators > button:not(.ios-hdr-search)::before {
   content: "" !important;
   display: block !important;
   width: 17px;
   height: 17px;
   background: url("/luci-static/ios/images/refresh.svg") center/17px 17px no-repeat !important;
-  opacity: 0.78;
-  transition: transform 0.3s ease, opacity 0.2s ease;
+  opacity: 0.85;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.16s ease;
+}
+
+#indicators > button:not(.ios-hdr-search):hover::before {
+  transform: rotate(90deg);
+  opacity: 1;
 }
 
 #indicators > span[data-style="active"],
-#indicators > button.is-active {
+#indicators > button[data-indicator="ios-refresh"].is-active {
   background: var(--ios-green-soft) !important;
   border-color: rgba(48, 209, 88, 0.45) !important;
 }
 
-#indicators > span[data-style="active"]::before,
-#indicators > button.is-active::before {
+#indicators > span[data-style="active"]::before {
   opacity: 1;
-  animation: iosSpinSlow 3.5s linear infinite;
+  animation: iosSpinSlow 2.4s linear infinite;
 }
 
 @keyframes iosSpinSlow {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to   { transform: translate3d(0, 0, 0) rotate(360deg); }
 }
 
 /* Mobile Sheet Drawer */
@@ -562,7 +570,7 @@ fieldset.cbi-section {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   box-shadow: var(--ios-shadow) !important;
-  animation: iosSlideUp 0.3s var(--ios-spring) both;
+  animation: iosSlideUp 0.16s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 
 .cbi-section .cbi-section {
@@ -571,8 +579,8 @@ fieldset.cbi-section {
 }
 
 @keyframes iosSlideUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .cbi-section > legend,
@@ -1164,12 +1172,18 @@ ul.breadcrumb#modemenu li.active a {
   vertical-align: middle;
 }
 
-/* Header Live Speed Pill */
+/* Header Live Speed Pill (Fixed width to prevent adjacent icon jitter) */
 #indicators > a.ios-hdr-speed {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
   width: auto !important;
+  min-width: 118px;
   height: 32px !important;
   padding: 0 11px !important;
   border-radius: 999px !important;
+  background: var(--ios-card) !important;
+  border: 1px solid var(--ios-border) !important;
   font-size: 12px !important;
   line-height: 1 !important;
   font-weight: 600 !important;
@@ -1177,7 +1191,8 @@ ul.breadcrumb#modemenu li.active a {
   gap: 6px;
   text-decoration: none !important;
   font-variant-numeric: tabular-nums;
-  transition: border-color 0.2s ease, color 0.2s ease;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease;
 }
 
 #indicators > a.ios-hdr-speed::before {
@@ -1430,9 +1445,88 @@ ul.breadcrumb#modemenu li.active a {
     border-radius: 20px !important;
   }
   footer .ios-footer-inner {
-    padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 14px calc(76px + env(safe-area-inset-bottom, 0px));
     justify-content: center;
     text-align: center;
+  }
+}
+
+/* ==========================================================================
+   Floating Apple iOS Pill Quick Navigation Bar (#ios-quick-dock)
+   ========================================================================== */
+footer.ios-footer {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.ios-quick-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translate3d(-50%, 0, 0);
+  z-index: 920;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100vw - 20px);
+  padding: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ios-card) 84%, transparent);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--ios-border);
+  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.55);
+  overflow-x: auto;
+  scrollbar-width: none;
+  will-change: transform;
+}
+.ios-quick-dock::-webkit-scrollbar { display: none; }
+
+.ios-dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  color: var(--ios-muted) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transform: translate3d(0, 0, 0);
+  transition: background 0.14s cubic-bezier(0.2, 0.9, 0.25, 1), color 0.14s ease, transform 0.12s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.ios-dock-pill svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ios-dock-pill:hover {
+  color: var(--ios-text) !important;
+  background: color-mix(in srgb, var(--ios-card-2) 70%, transparent);
+}
+
+.ios-dock-pill:active {
+  transform: translate3d(0, 0, 0) scale(0.94);
+}
+
+.ios-dock-pill.active {
+  background: var(--ios-blue) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px -2px rgba(10, 132, 255, 0.55);
+}
+
+@media (max-width: 680px) {
+  .ios-quick-dock {
+    padding: 4px;
+    gap: 2px;
+  }
+  .ios-dock-pill {
+    padding: 7px 10px;
+    font-size: 11.5px;
+    gap: 4px;
   }
 }
 

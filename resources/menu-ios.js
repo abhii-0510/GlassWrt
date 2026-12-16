@@ -23,6 +23,7 @@ return baseclass.extend({
 		this.bindMobileDrawer();
 		this.ensureRefreshIndicator();
 		this.mountHeaderTools();
+		this.mountQuickDock();
 		this.observeView();
 		ui.menu.load().then((tree) => this.render(tree));
 	},
@@ -186,6 +187,50 @@ return baseclass.extend({
 		};
 		syncBtn();
 		setTimeout(syncBtn, 500);
+	},
+
+	mountQuickDock() {
+		if (document.getElementById('ios-quick-dock')) {
+			this.highlightQuickDock();
+			return;
+		}
+		const mkIco = (paths) => {
+			const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			s.setAttribute('viewBox', '0 0 24 24');
+			s.setAttribute('fill', 'none');
+			s.setAttribute('stroke', 'currentColor');
+			s.setAttribute('stroke-width', '2');
+			s.setAttribute('stroke-linecap', 'round');
+			s.setAttribute('stroke-linejoin', 'round');
+			paths.forEach((d) => {
+				const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+				p.setAttribute('d', d);
+				s.appendChild(p);
+			});
+			return s;
+		};
+		const items = [
+			['Overview', 'admin-ios-overview', L.url('admin/ios/overview'), ['M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10']],
+			['Graphs', 'admin-ios-graphs', L.url('admin/ios/graphs'), ['M3 3v18h18', 'M18 9l-5 5-4-4-3 3']],
+			['Topology', 'admin-ios-topology', L.url('admin/ios/topology'), ['M12 2v6', 'M6 14v4', 'M18 14v4', 'M6 14h12', 'M9 2h6v6H9z', 'M3 18h6v4H3z', 'M15 18h6v4h-6z']],
+			['Guest', 'admin-ios-guestpass', L.url('admin/ios/guestpass'), ['M5 12.55a11 11 0 0 1 14.08 0', 'M8.53 16.11a6 6 0 0 1 6.95 0', 'M12 20h.01']],
+			['Hub', 'admin-ios-untangled', L.url('admin/ios/untangled'), ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']],
+			['Doctor', 'admin-ios-doctor', L.url('admin/ios/doctor'), ['M22 12h-4l-3 9L9 3l-3 9H2']]
+		];
+		const dock = E('nav', {
+			id: 'ios-quick-dock',
+			class: 'ios-quick-dock',
+			'aria-label': _('Quick Navigation')
+		}, items.map(([label, match, href, paths]) => E('a', {
+			href,
+			class: 'ios-dock-pill',
+			'data-match': match
+		}, [
+			mkIco(paths),
+			E('span', {}, [label])
+		])));
+		document.body.appendChild(dock);
+		this.highlightQuickDock();
 	},
 
 	highlightQuickDock() {

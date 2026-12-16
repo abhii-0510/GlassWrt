@@ -633,6 +633,21 @@ textarea,
   font-family: inherit;
 }
 
+select,
+.cbi-input-select {
+  height: auto !important;
+  min-height: 38px;
+  line-height: 1.4 !important;
+  padding: 7px 12px !important;
+}
+
+#modal_overlay > .modal .ios-list-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.45;
+}
+
 input:focus,
 select:focus,
 textarea:focus,

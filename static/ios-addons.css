@@ -879,12 +879,15 @@
 
 .ios-hs-input {
   width: 100%;
-  padding: 9px 12px !important;
+  min-height: 38px;
+  height: auto !important;
+  padding: 8px 12px !important;
   border-radius: 12px !important;
   border: 1px solid var(--ios-border) !important;
   background: var(--ios-card-2) !important;
   color: var(--ios-text) !important;
   font-size: 13px !important;
+  line-height: 1.4 !important;
 }
 
 .ios-hs-actions {

@@ -13,7 +13,7 @@
 SSH into your OpenWrt router and run:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/abhii-0510/Vanta/main/install.sh | sh
 ```
 
 Then hard-refresh your router web UI (`Ctrl+Shift+R`).
@@ -21,7 +21,7 @@ Then hard-refresh your router web UI (`Ctrl+Shift+R`).
 To uninstall and restore the stock Bootstrap theme at any time:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.sh | sh
+wget -qO- https://raw.githubusercontent.com/abhii-0510/Vanta/main/uninstall.sh | sh
 ```
 
 ---
@@ -71,7 +71,7 @@ wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.s
 - **Doctor, Storage & System (`admin/ios/doctor`)**:
   - **Network Doctor**: Read-only router health check (WAN RTT, RAM %, AdGuard, Wi-Fi APs, Overlay Flash %, and syslog errors).
   - **USB Storage & Media**: Attached drives, **Samba (`SMB`)** file sharing, and **MiniDLNA** toggles.
-  - **Admin & Config Snapshots**: Hostname, Timezone, Sunday auto-reboot, safe reboot dialog, and `/etc/glasswrt_snapshots/*.tar.gz` save/restore/delete.
+  - **Admin & Config Snapshots**: Hostname, Timezone, Sunday auto-reboot, safe reboot dialog, and `/etc/vanta_snapshots/*.tar.gz` save/restore/delete.
   - **Severity-Filtered System Log** & **On-Device Software / Firmware Manager (`apk` / `opkg`)**.
 
 ---
@@ -89,15 +89,15 @@ wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.s
 ## Manual / Git Clone Install
 
 ```sh
-git clone https://github.com/abhii-0510/GlassWrt.git
-cd GlassWrt
+git clone https://github.com/abhii-0510/Vanta.git
+cd Vanta
 sh install.sh
 ```
 
 Or deploy from your PC over SSH:
 
 ```sh
-tar -cf - -C GlassWrt . | ssh root@192.168.1.1 "mkdir -p /tmp/glasswrt && tar -xf - -C /tmp/glasswrt && sh /tmp/glasswrt/install.sh && rm -rf /tmp/glasswrt"
+tar -cf - -C Vanta . | ssh root@192.168.1.1 "mkdir -p /tmp/vanta && tar -xf - -C /tmp/vanta && sh /tmp/vanta/install.sh && rm -rf /tmp/vanta"
 ```
 
 ---

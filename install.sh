@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-REPO_TAR_URL="${VANTA_TAR_URL:-https://codeload.github.com/abhii-0510/GlassWrt/tar.gz/refs/heads/main}"
+REPO_TAR_URL="${VANTA_TAR_URL:-https://codeload.github.com/abhii-0510/Vanta/tar.gz/refs/heads/main}"
 TMP_DIR=""
 SCRIPT_DIR=""
 

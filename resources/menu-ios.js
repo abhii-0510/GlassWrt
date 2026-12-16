@@ -164,25 +164,72 @@ return baseclass.extend({
 	ensureRefreshIndicator() {
 		const box = document.getElementById('indicators');
 		if (!box) return;
+
+		const key = 'vanta.autorefresh';
+		const isAutoOn = () => localStorage.getItem(key) !== 'off';
+
+		const startAutoTimer = () => {
+			if (this._autoTimer) clearInterval(this._autoTimer);
+			this._autoTimer = window.setInterval(() => {
+				if (!isAutoOn() || document.hidden) return;
+				if (document.getElementById('modal_overlay')?.classList?.contains('in')) return;
+				if (document.getElementById('ios-cmdk-overlay')) return;
+				const activeEl = document.activeElement;
+				if (activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) return;
+
+				const page = document.body?.dataset?.page || '';
+				// Overview and Graphs already poll via RPC every 1.5-2.5s cleanly without full reload;
+				// trigger soft view re-render on Topology / Doctor / Guest when auto-refresh is enabled.
+				if (page === 'admin-ios-topology' || page === 'admin-ios-doctor') {
+					const curTab = window.location.hash;
+					if (curTab !== '#schedules' && curTab !== '#admin' && curTab !== '#software') {
+						if (window.L && L.ui && typeof L.Poll?.run === 'function') {
+							L.Poll.run();
+						}
+						if (typeof window.__iosPublishTelemetry === 'function') {
+							callHeaderTelemetry().then((t) => window.__iosPublishTelemetry(t)).catch(() => {});
+						}
+					}
+				}
+			}, 5000);
+		};
+
 		const syncBtn = () => {
 			if (box.querySelector('[data-indicator="poll-status"]')) {
 				const fb = box.querySelector('[data-indicator="ios-refresh"]');
 				if (fb) fb.remove();
 				return;
 			}
-			if (!box.querySelector('[data-indicator="ios-refresh"]')) {
-				const btn = E('button', {
+			let btn = box.querySelector('[data-indicator="ios-refresh"]');
+			if (!btn) {
+				btn = E('button', {
 					type: 'button',
-					class: 'is-active',
-					'data-indicator': 'ios-refresh',
-					title: _('Refresh page'),
-					'aria-label': _('Refresh page')
+					'data-indicator': 'ios-refresh'
 				});
-				btn.addEventListener('click', () => window.location.reload());
+				btn.addEventListener('click', () => {
+					const next = !isAutoOn();
+					localStorage.setItem(key, next ? 'on' : 'off');
+					updateVisual();
+					if (next) {
+						ui.addNotification(null, E('p', _('Auto-Refresh enabled (live sync)')));
+						window.location.reload();
+					} else {
+						ui.addNotification(null, E('p', _('Auto-Refresh paused (tap again to resume)')));
+					}
+				});
 				box.appendChild(btn);
 			}
+			const updateVisual = () => {
+				const on = isAutoOn();
+				btn.setAttribute('data-style', on ? 'active' : 'inactive');
+				btn.title = on ? _('Auto-Refresh ON — tap to pause') : _('Auto-Refresh paused — tap to enable & refresh');
+				btn.setAttribute('aria-label', btn.title);
+			};
+			updateVisual();
 		};
+
 		syncBtn();
+		startAutoTimer();
 		setTimeout(syncBtn, 500);
 	},
 

@@ -334,10 +334,10 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 #indicators > button:not(.ios-hdr-search)::before {
   content: "" !important;
   display: block !important;
-  width: 17px;
-  height: 17px;
-  background: url("/luci-static/ios/images/refresh.svg") center/17px 17px no-repeat !important;
-  opacity: 0.85;
+  width: 18px;
+  height: 18px;
+  background: url("/luci-static/ios/images/refresh.svg?v=5.0.0") center/18px 18px no-repeat !important;
+  opacity: 0.72;
   transform-origin: 50% 50%;
   backface-visibility: hidden;
   transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.16s ease;
@@ -349,14 +349,15 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 }
 
 #indicators > span[data-style="active"],
-#indicators > button[data-indicator="ios-refresh"].is-active {
+#indicators > button[data-indicator="ios-refresh"][data-style="active"] {
   background: var(--ios-green-soft) !important;
   border-color: rgba(48, 209, 88, 0.45) !important;
 }
 
-#indicators > span[data-style="active"]::before {
+#indicators > span[data-style="active"]::before,
+#indicators > button[data-indicator="ios-refresh"][data-style="active"]::before {
   opacity: 1;
-  animation: iosSpinSlow 2.4s linear infinite;
+  animation: iosSpinSlow 2.2s linear infinite;
 }
 
 @keyframes iosSpinSlow {

@@ -230,7 +230,7 @@ return view.extend({
 				if (meta) meta.blocked = blk;
 				blockBtn.textContent = blk ? 'Resume Internet' : 'Block Internet';
 				blockBtn.className = `btn ${blk ? 'primary' : 'cbi-button-negative'}`;
-				renderClients();
+				renderClients(false);
 				charts.toast(lbl, blk ? 'warn' : 'ok');
 			};
 
@@ -287,7 +287,7 @@ return view.extend({
 			]);
 		};
 
-		const renderClients = () => {
+		const renderClients = (animateCards = true) => {
 			clientGrid.innerHTML = '';
 			const q = this.searchTerm.trim().toLowerCase();
 			const filtered = allClients.filter((c) => {
@@ -320,7 +320,7 @@ return view.extend({
 						c.blocked = next;
 						if (meta) meta.blocked = next;
 						charts.toast(`${c.name}: ${next ? 'Internet Paused' : 'Internet Resumed'}`, next ? 'warn' : 'ok');
-						renderClients();
+						renderClients(false);
 					});
 				});
 
@@ -330,7 +330,10 @@ return view.extend({
 					callDevWake(c.mac).then((r) => charts.toast(r?.output || r?.error || 'WoL sent', r?.ok ? 'ok' : 'err'));
 				});
 
-				const card = E('div', { class: 'ios-client-card', style: `animation-delay:${Math.min(idx, 12) * 35}ms` }, [
+				const card = E('div', {
+					class: 'ios-client-card',
+					style: animateCards ? `animation-delay:${Math.min(idx, 10) * 18}ms` : 'animation:none'
+				}, [
 					E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px' }, [
 						E('div', { style: 'display:flex;align-items:center;gap:7px;min-width:0' }, [
 							(c.type === '5g' || c.type === '2g') ? E('span', { style: 'color:var(--ios-blue);display:inline-flex;flex-shrink:0' }, [wifiSvgIcon()]) : null,
@@ -359,7 +362,7 @@ return view.extend({
 			b.addEventListener('click', () => {
 				this.filterMode = id;
 				seg.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
-				renderClients();
+				renderClients(false);
 			});
 			seg.appendChild(b);
 		});
@@ -682,6 +685,41 @@ return view.extend({
 		});
 
 		switchTab(this.viewTab);
+
+		if (this._topoTimer) clearInterval(this._topoTimer);
+		let topoInflight = false;
+		this._topoTimer = window.setInterval(() => {
+			if (!root.isConnected) {
+				clearInterval(this._topoTimer);
+				this._topoTimer = null;
+				return;
+			}
+			if (document.hidden || topoInflight) return;
+			if (localStorage.getItem('vanta.autorefresh') === 'off') return;
+			if (this.viewTab !== 'map') return;
+			if (document.getElementById('modal_overlay')?.classList?.contains('in')) return;
+			topoInflight = true;
+			Promise.all([callTelemetry(), callWifiClients()]).then(([nextTel, nextWifi]) => {
+				topoInflight = false;
+				window.__iosPublishTelemetry?.(nextTel);
+				const list = Array.isArray(nextWifi?.clients) ? nextWifi.clients : [];
+				list.forEach((b) => {
+					const m = (b.mac || '').toUpperCase();
+					const existing = clientsByMac[m];
+					if (existing) {
+						existing.type = b.band === '5 GHz' ? '5g' : '2g';
+						existing.band = b.band || 'Wi-Fi';
+						existing.ssid = b.ssid || existing.ssid;
+						existing.rssi = typeof b.signal === 'number' ? b.signal : existing.rssi;
+						existing.noise = typeof b.noise === 'number' ? b.noise : existing.noise;
+						existing.rxRate = b.rx_rate || existing.rxRate;
+						existing.txRate = b.tx_rate || existing.txRate;
+					}
+				});
+				renderClients(false);
+			}).catch(() => { topoInflight = false; });
+		}, 5000);
+
 		return root;
 	},
 

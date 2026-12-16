@@ -69,6 +69,18 @@ if command -v ucode >/dev/null 2>&1; then
 	ucode -c /usr/share/rpcd/ucode/luci.ios
 fi
 
+# Ensure etherwake & conntrack utilities are available for WoL & instant Pause Internet
+if command -v apk >/dev/null 2>&1; then
+	command -v etherwake >/dev/null 2>&1 || apk add etherwake >/dev/null 2>&1 || true
+	command -v conntrack >/dev/null 2>&1 || apk add conntrack >/dev/null 2>&1 || true
+elif command -v opkg >/dev/null 2>&1; then
+	if ! command -v etherwake >/dev/null 2>&1 || ! command -v conntrack >/dev/null 2>&1; then
+		opkg update >/dev/null 2>&1 || true
+		command -v etherwake >/dev/null 2>&1 || opkg install etherwake >/dev/null 2>&1 || true
+		command -v conntrack >/dev/null 2>&1 || opkg install conntrack >/dev/null 2>&1 || true
+	fi
+fi
+
 # Register and activate theme in LuCI
 if command -v uci >/dev/null 2>&1; then
 	uci set luci.themes.iOS='/luci-static/ios'

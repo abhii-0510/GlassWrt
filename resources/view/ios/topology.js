@@ -13,7 +13,7 @@ const callUsteerLocal = rpc.declare({ object: 'usteer', method: 'local_info', ex
 const callDevicesList = rpc.declare({ object: 'luci.ios', method: 'devices_list', expect: {} });
 const callNetExtras = rpc.declare({ object: 'luci.ios', method: 'net_extras', expect: {} });
 const callDevReserve = rpc.declare({ object: 'luci.ios', method: 'device_reserve', params: ['mac', 'ip', 'name', 'remove'], expect: {} });
-const callDevBlock = rpc.declare({ object: 'luci.ios', method: 'device_block', params: ['mac', 'name', 'blocked'], expect: {} });
+const callDevBlock = rpc.declare({ object: 'luci.ios', method: 'device_block', params: ['mac', 'name', 'blocked', 'minutes'], expect: {} });
 const callDevWake = rpc.declare({ object: 'luci.ios', method: 'device_wake', params: ['mac'], expect: {} });
 const callSchedSave = rpc.declare({ object: 'luci.ios', method: 'schedule_save', params: ['mac', 'name', 'weekdays', 'start_time', 'stop_time', 'enabled', 'remove'], expect: {} });
 const callMeshSave = rpc.declare({ object: 'luci.ios', method: 'mesh_save', params: ['roaming'], expect: {} });
@@ -83,6 +83,10 @@ return view.extend({
 	render([tel, wifiRes, nlbw, wans, hosthints, leasesRes, usteer, devRes, extrasRes]) {
 		const root = E('div', { class: 'ios-page' });
 		const managedDevs = devRes?.devices || [];
+		const devMetaByMac = {};
+		managedDevs.forEach((d) => {
+			if (d.mac) devMetaByMac[d.mac.toUpperCase()] = d;
+		});
 
 		const activeWan = (wans || []).find((w) => w.isUp()) || (wans || [])[0];
 		const wanUp = activeWan ? activeWan.isUp() : !!tel?.default_wan_iface;
@@ -204,17 +208,80 @@ return view.extend({
 		const clientGrid = E('div', { class: 'ios-client-grid' });
 
 		const openInspector = (c) => {
+			const meta = devMetaByMac[c.mac] || {};
+			let isBlocked = !!(c.blocked ?? meta.blocked);
+			let isFixed = c.fixed_ip ?? meta.fixed_ip;
+
+			const pauseBtn15 = E('button', { type: 'button', class: 'btn', style: 'padding:6px 10px;font-size:12px' }, ['Pause 15m']);
+			const pauseBtn60 = E('button', { type: 'button', class: 'btn', style: 'padding:6px 10px;font-size:12px' }, ['Pause 1h']);
+			const blockBtn = E('button', {
+				type: 'button',
+				class: `btn ${isBlocked ? 'primary' : 'cbi-button-negative'}`,
+				style: 'padding:6px 12px;font-size:12px'
+			}, [isBlocked ? 'Resume Internet' : 'Block Internet']);
+			const wolBtn = E('button', { type: 'button', class: 'btn', style: 'padding:6px 10px;font-size:12px' }, ['Wake on LAN']);
+			const fixBtn = E('button', { type: 'button', class: 'btn', style: 'padding:6px 10px;font-size:12px' }, [
+				isFixed ? `Unpin ${isFixed}` : `Pin IP (${c.ip})`
+			]);
+
+			const syncModalState = (blk, lbl) => {
+				isBlocked = blk;
+				c.blocked = blk;
+				if (meta) meta.blocked = blk;
+				blockBtn.textContent = blk ? 'Resume Internet' : 'Block Internet';
+				blockBtn.className = `btn ${blk ? 'primary' : 'cbi-button-negative'}`;
+				renderClients();
+				charts.toast(lbl, blk ? 'warn' : 'ok');
+			};
+
+			pauseBtn15.addEventListener('click', () => {
+				callDevBlock(c.mac, c.name, true, 15).then(() => syncModalState(true, `Paused ${c.name} for 15 minutes`));
+			});
+			pauseBtn60.addEventListener('click', () => {
+				callDevBlock(c.mac, c.name, true, 60).then(() => syncModalState(true, `Paused ${c.name} for 1 hour`));
+			});
+			blockBtn.addEventListener('click', () => {
+				const next = !isBlocked;
+				callDevBlock(c.mac, c.name, next, 0).then(() => syncModalState(next, `${c.name}: ${next ? 'Internet Blocked' : 'Internet Resumed'}`));
+			});
+			wolBtn.addEventListener('click', () => {
+				callDevWake(c.mac).then((r) => charts.toast(r?.output || r?.error || 'WoL sent', r?.ok ? 'ok' : 'err'));
+			});
+			fixBtn.addEventListener('click', () => {
+				if (isFixed) {
+					callDevReserve(c.mac, '', '', true).then(() => {
+						isFixed = null;
+						if (meta) meta.fixed_ip = null;
+						fixBtn.textContent = `Pin IP (${c.ip})`;
+						charts.toast(`Removed fixed IP for ${c.name}`, 'ok');
+					});
+				} else if (c.ip && c.ip !== '—') {
+					callDevReserve(c.mac, c.ip, c.name, false).then((r) => {
+						if (r?.ok) {
+							isFixed = c.ip;
+							if (meta) meta.fixed_ip = c.ip;
+							fixBtn.textContent = `Unpin ${c.ip}`;
+							charts.toast(`Reserved ${c.ip} for ${c.name}`, 'ok');
+						}
+					});
+				}
+			});
+
 			ui.showModal(c.name, [
 				E('div', { class: 'ios-list' }, [
 					E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['IP Address']), E('strong', {}, [c.ip])]),
 					E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['MAC Address']), E('code', {}, [c.mac])]),
 					E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Connection']), E('span', {}, [`${c.band} · ${c.ssid}`])]),
+					E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Internet Access']), E('span', { class: `badge ${isBlocked ? 'danger' : 'success'}` }, [isBlocked ? 'Paused / Blocked' : 'Allowed'])]),
 					c.rssi != null ? E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Signal / Noise']), E('span', {}, [`${c.rssi} dBm / ${c.noise ?? '—'} dBm`])]) : null,
 					c.txRate ? E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Link PHY Rate']), E('span', {}, [`↓ ${c.txRate} Mbps · ↑ ${c.rxRate || '—'} Mbps`])]) : null,
 					E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Total Data Used']), E('strong', {}, [`${charts.fmtBytes(c.rx + c.tx)} (↓ ${charts.fmtBytes(c.rx)} · ↑ ${charts.fmtBytes(c.tx)})`])]),
 					c.connectedTime != null ? E('div', { class: 'ios-list-row' }, [E('span', { class: 'ios-list-sub' }, ['Connected For']), E('span', {}, [charts.fmtUptime(c.connectedTime)])]) : null
 				].filter(Boolean)),
-				E('div', { class: 'right', style: 'margin-top:16px' }, [
+				E('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--ios-divider)' }, [
+					pauseBtn15, pauseBtn60, blockBtn, wolBtn, (c.ip !== '—' ? fixBtn : null)
+				].filter(Boolean)),
+				E('div', { class: 'right', style: 'margin-top:14px' }, [
 					E('button', { class: 'btn primary', click: ui.hideModal }, ['Done'])
 				])
 			]);
@@ -238,19 +305,48 @@ return view.extend({
 			}
 
 			filtered.forEach((c, idx) => {
+				const meta = devMetaByMac[c.mac] || {};
+				const isBlk = !!(c.blocked ?? meta.blocked);
 				const totalUsed = charts.fmtBytes(c.rx + c.tx);
+
+				const quickPause = E('button', {
+					type: 'button',
+					class: `ios-mini-btn ${isBlk ? 'primary' : 'danger'}`
+				}, [isBlk ? 'Resume' : 'Pause']);
+				quickPause.addEventListener('click', (ev) => {
+					ev.stopPropagation();
+					const next = !isBlk;
+					callDevBlock(c.mac, c.name, next, 0).then(() => {
+						c.blocked = next;
+						if (meta) meta.blocked = next;
+						charts.toast(`${c.name}: ${next ? 'Internet Paused' : 'Internet Resumed'}`, next ? 'warn' : 'ok');
+						renderClients();
+					});
+				});
+
+				const quickWake = E('button', { type: 'button', class: 'ios-mini-btn' }, ['Wake']);
+				quickWake.addEventListener('click', (ev) => {
+					ev.stopPropagation();
+					callDevWake(c.mac).then((r) => charts.toast(r?.output || r?.error || 'WoL sent', r?.ok ? 'ok' : 'err'));
+				});
+
 				const card = E('div', { class: 'ios-client-card', style: `animation-delay:${Math.min(idx, 12) * 35}ms` }, [
 					E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px' }, [
 						E('div', { style: 'display:flex;align-items:center;gap:7px;min-width:0' }, [
 							(c.type === '5g' || c.type === '2g') ? E('span', { style: 'color:var(--ios-blue);display:inline-flex;flex-shrink:0' }, [wifiSvgIcon()]) : null,
-							E('div', { style: 'font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, [c.name])
+							E('div', { style: 'font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, [c.name]),
+							isBlk ? E('span', { class: 'badge danger' }, ['Paused']) : null
 						].filter(Boolean)),
 						c.rssi != null ? signalBars(c.rssi) : E('span', { class: `badge ${c.type === 'wired' ? 'info' : ''}` }, [c.type === 'wired' ? 'LAN' : 'Offline'])
 					]),
 					E('div', { class: 'ios-list-sub', style: 'margin-bottom:8px' }, [`${c.ip} · ${c.band} · ${c.ssid}`]),
-					E('div', { style: 'display:flex;justify-content:space-between;font-size:12px;color:var(--ios-muted)' }, [
+					E('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--ios-muted)' }, [
 						E('span', {}, [c.rssi != null ? `${c.rssi} dBm${c.txRate ? ` · ${c.txRate}M` : ''}` : c.mac]),
 						E('span', { style: 'color:var(--ios-text);font-weight:600' }, [totalUsed])
+					]),
+					E('div', { style: 'display:flex;gap:6px;margin-top:9px;padding-top:8px;border-top:1px solid var(--ios-divider)' }, [
+						quickPause,
+						quickWake
 					])
 				]);
 				card.addEventListener('click', () => openInspector(c));
@@ -393,9 +489,10 @@ return view.extend({
 				}
 				rows.forEach((d) => {
 					const blockSw = charts.iosSwitch(!!d.blocked, (blk) => {
-						callDevBlock(d.mac, d.name, blk).then(() => {
+						callDevBlock(d.mac, d.name, blk, 0).then(() => {
 							d.blocked = blk;
 							charts.toast(`${d.name}: ${blk ? 'Internet Blocked' : 'Internet Allowed'}`, blk ? 'warn' : 'ok');
+							drawList();
 						});
 					});
 					const reserveBtn = E('button', { type: 'button', class: `btn ${d.fixed_ip ? '' : 'primary'}`, style: 'padding:4px 10px;font-size:12px' }, [

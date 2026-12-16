@@ -34,7 +34,7 @@
 				});
 			});
 			(function() {
-				var v = '4.5.1';
+				var v = '4.6.0';
 				if (window.L && typeof L.resource === 'function') {
 					var origRes = L.resource.bind(L);
 					L.resource = function(path) {

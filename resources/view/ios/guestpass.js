@@ -114,6 +114,12 @@ return view.extend({
 			if (pass.isGuest) {
 				const ssidIn = E('input', { type: 'text', value: pass.ssid || "Abhi's Guest", placeholder: 'Guest Network Name' });
 				const keyIn = E('input', { type: 'text', value: pass.key || 'guest2026', placeholder: 'At least 8 characters' });
+				const durSel = E('select', {}, [
+					E('option', { value: '0', selected: 'selected' }, ['Unlimited (until turned off)']),
+					E('option', { value: '1' }, ['1 hour']),
+					E('option', { value: '4' }, ['4 hours']),
+					E('option', { value: '24' }, ['1 day (24 hours)'])
+				]);
 				const isoChk = E('input', { type: 'checkbox' });
 				isoChk.checked = pass.isolate !== false;
 
@@ -165,6 +171,10 @@ return view.extend({
 						E('div', { class: 'ios-list-row' }, [
 							E('span', { style: 'font-weight:500' }, ['Password']),
 							keyIn
+						]),
+						E('div', { class: 'ios-list-row' }, [
+							E('span', { style: 'font-weight:500' }, ['Access Duration']),
+							durSel
 						]),
 						E('div', { class: 'ios-list-row' }, [
 							E('div', {}, [

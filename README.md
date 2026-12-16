@@ -47,16 +47,32 @@ wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.s
 
 ## Features
 
-- **Apple iOS OLED Dark, Light & Auto Modes**: Smooth GPU-composited card animations, frosted-glass sticky navigation, hover-to-open desktop dropdowns, responsive mobile drawer, iOS green toggles, and PWA standalone manifest (`app.webmanifest`).
+- **Apple iOS OLED Dark, Light & Auto Modes**: Smooth GPU-composited card animations, frosted-glass sticky navigation, hover-to-open desktop dropdowns, responsive mobile drawer, iOS green toggles, **Search (`⌘K` / `Ctrl+K`) Command Palette**, inline `?` help tooltips, and PWA manifest (`app.webmanifest`).
 - **Live Header Throughput Pill**: Real-time universal WAN `↓ / ↑` speed badge right in the header bar across every LuCI page (reusing active page telemetry to minimize RPC load).
 - **Dashboard (`admin/ios/overview`)**:
   - One-tap **Quick Actions**: `Restart Wi-Fi`, `Reconnect Uplink`, `Flush DNS`, and `Run Speed Test`.
+  - **Quick-Access Suite Strip**: Direct shortcuts to Devices, Parental Rules, VPN & Tailscale, SQM QoS, Network Doctor, and USB/Snapshots.
   - **AdGuard Home Integration**: Protection toggle switch, response latency sparkline, 14-hour DNS request histogram, top clients, and top blocked domains.
   - **Backup Hotspots & Quick Failover**: Scan nearby Wi-Fi networks (`iwinfo` + `iw scan dump` fallback), save backup hotspot profiles, and switch uplink SSIDs with one tap.
-- **Traffic & Graphs (`admin/ios/graphs`)**: Live SVG line charts with interactive hover crosshair & floating glass tooltips, universal `WAN / LAN / Wi-Fi` selector, protocol breakdown, and per-device data usage.
-- **Network Topology (`admin/ios/topology`)**: Automatic WAN → Router → Switch Ports → Radio Bands → Client topology distinguishing wireless bands (`2.4 GHz` / `5 GHz` + signal bars) vs wired links, plus instant device search & filter pills.
-- **Guest Pass (`admin/ios/guestpass`)**: One-tap scannable Wi-Fi QR cards (`luci-lib-uqr`) and guest network management.
+- **Traffic, Graphs & Usage History (`admin/ios/graphs`)**: Live SVG line charts with interactive hover crosshair & floating glass tooltips, universal `WAN / LAN / Wi-Fi` selector, protocol breakdown, per-device data usage, and persistent **Billing-Cycle Usage History** (`↓ RX / ↑ TX`, IPv4/IPv6).
+- **Topology, Devices & Parental Controls (`admin/ios/topology`)**:
+  - **Network Map**: Automatic WAN → Router → Switch Ports → Radio Bands → Client topology distinguishing wireless bands (`2.4 GHz` / `5 GHz` + signal bars) vs wired links.
+  - **Devices Manager**: Reserve Static DHCP IP, **Block / Pause Internet** instantly (`fw4` + priority `-5` nftables hook + `conntrack` flush), and **Wake on LAN (`etherwake`)**.
+  - **Parental Schedules**: Per-device weekday (`Mon`–`Sun`) & bedtime internet block schedules.
+  - **Mesh Wi-Fi (`802.11r / k / v`)**: One-tap fast roaming & multi-AP guide.
+- **Guest Pass (`admin/ios/guestpass`)**: Apple Wallet-style Wi-Fi QR cards (`luci-lib-uqr`), client isolation, and guest access duration timers.
 - **Speed Test (`admin/ios/speedtest`)**: Dual-stack IPv4/IPv6 Cloudflare latency/jitter and throughput testing with history chart comparison.
+- **VPN, QoS & Networking Hub (`admin/ios/untangled`)**:
+  - **VPN**: Tailscale status & peers, WireGuard server/peers + **Add VPN Device (`.conf` & QR generator)**, and OpenVPN controls.
+  - **QoS (`CAKE / SQM`)**: Download/upload Mbps bufferbloat limiter (`sqm-scripts`).
+  - **DDNS & UPnP**: Dynamic DNS hostnames manager & UPnP (`miniupnpd` Secure Mode + active leases).
+  - **Dual WAN & IPv6**: Route metric failover (`wan` vs `wwan` / `mwan3`) and WAN6 / DHCPv6 / custom DNS settings.
+  - **Protection, DMZ & Guided Port Forwarding**: AdGuard Safe Browsing / Safe Search / Parental Control switches, DMZ host exposure, and 1-click Game/Camera/Web/RDP presets.
+- **Doctor, Storage & System (`admin/ios/doctor`)**:
+  - **Network Doctor**: Read-only router health check (WAN RTT, RAM %, AdGuard, Wi-Fi APs, Overlay Flash %, and syslog errors).
+  - **USB Storage & Media**: Attached drives, **Samba (`SMB`)** file sharing, and **MiniDLNA** toggles.
+  - **Admin & Config Snapshots**: Hostname, Timezone, Sunday auto-reboot, safe reboot dialog, and `/etc/glasswrt_snapshots/*.tar.gz` save/restore/delete.
+  - **Severity-Filtered System Log** & **On-Device Software / Firmware Manager (`apk` / `opkg`)**.
 
 ---
 

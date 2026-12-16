@@ -960,3 +960,293 @@
   .ios-mini-btn { padding: 7px 12px; font-size: 12.5px; }
   .ios-pass-stamp { right: 14px; top: 64px; font-size: 10px; }
 }
+
+/* ==========================================================================
+   UnTangled Full Suite UI Extensions (Search ⌘K, Switches, Doctor, Logs)
+   ========================================================================== */
+
+.ios-hdr-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ios-border);
+  background: var(--ios-card);
+  color: var(--ios-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.ios-hdr-search:hover {
+  border-color: var(--ios-blue);
+  color: var(--ios-text);
+}
+.ios-hdr-search kbd {
+  font-family: var(--ios-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+  color: var(--ios-text-2);
+}
+
+.ios-cmdk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 80px 16px 24px;
+}
+.ios-cmdk-box {
+  width: 100%;
+  max-width: 560px;
+  border-radius: 20px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.ios-cmdk-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ios-divider);
+}
+.ios-cmdk-input {
+  width: 100% !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  color: var(--ios-text) !important;
+  font-size: 15px !important;
+  padding: 4px 2px !important;
+  box-shadow: none !important;
+}
+.ios-cmdk-list {
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.ios-cmdk-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ios-text);
+  cursor: pointer;
+}
+.ios-cmdk-row.selected,
+.ios-cmdk-row:hover {
+  background: var(--ios-blue-soft);
+}
+.ios-cmdk-label { font-size: 13.5px; font-weight: 600; color: var(--ios-text); }
+.ios-cmdk-sub { font-size: 11.5px; color: var(--ios-muted); margin-top: 2px; }
+.ios-cmdk-cat {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ios-card-2);
+  color: var(--ios-text-2);
+  flex-shrink: 0;
+}
+.ios-cmdk-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--ios-muted);
+  font-size: 13px;
+}
+
+/* iOS Suite Shortcut Tiles on Overview */
+.ios-suite-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 1080px) { .ios-suite-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .ios-suite-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ios-hdr-search span { display: none; }
+}
+.ios-suite-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: var(--ios-card);
+  border: 1px solid var(--ios-border);
+  text-decoration: none !important;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.ios-suite-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--ios-blue);
+}
+.ios-suite-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ios-suite-t { font-size: 12.5px; font-weight: 700; color: var(--ios-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ios-suite-s { font-size: 11px; color: var(--ios-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Native iOS Toggle Switch */
+.ios-switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 27px;
+  flex-shrink: 0;
+}
+.ios-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.ios-switch-slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-border);
+  transition: background 0.2s ease;
+}
+.ios-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  left: 2px;
+  top: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ios-switch input:checked + .ios-switch-slider {
+  background: var(--ios-green);
+  border-color: transparent;
+}
+.ios-switch input:checked + .ios-switch-slider::before {
+  transform: translateX(19px);
+}
+
+/* Inline Help Tooltip & Expandable Advanced Details */
+.ios-help-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--ios-border);
+  background: var(--ios-card-2);
+  color: var(--ios-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ios-help-btn:hover { color: var(--ios-blue); border-color: var(--ios-blue); }
+
+.ios-adv-details {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ios-card-2);
+  border: 1px solid var(--ios-divider);
+  font-size: 12.5px;
+}
+.ios-adv-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ios-text-2);
+}
+.ios-adv-body {
+  margin-top: 6px;
+  color: var(--ios-muted);
+  line-height: 1.45;
+}
+
+.ios-empty-note {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--ios-card-2);
+  border: 1px dashed var(--ios-border);
+  color: var(--ios-muted);
+  font-size: 13px;
+}
+
+/* Log Terminal */
+.ios-log-terminal {
+  max-height: 520px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: #08080A;
+  border: 1px solid var(--ios-border);
+  font-family: var(--ios-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.ios-log-line { color: #D1D1D6; padding: 2px 0; word-break: break-word; }
+.ios-log-line.is-warn { color: #FF9F0A; }
+.ios-log-line.is-err { color: #FF453A; font-weight: 600; }
+
+/* Progress Bars */
+.ios-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ios-card-2);
+  overflow: hidden;
+}
+.ios-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+/* Floating iOS Toast Notifications */
+.ios-toast-host {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.ios-toast {
+  padding: 10px 15px;
+  border-radius: 14px;
+  background: rgba(28, 28, 30, 0.92);
+  backdrop-filter: blur(16px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.ios-toast.in { opacity: 1; transform: translateY(0); }
+.ios-toast.is-ok { border-left: 3px solid var(--ios-green); }
+.ios-toast.is-warn { border-left: 3px solid var(--ios-orange); }
+.ios-toast.is-err { border-left: 3px solid var(--ios-red); }

@@ -946,6 +946,1082 @@ const methods = {
 
 			return { ok: true, enabled, ssid, isolate };
 		}
+	},
+
+	// ---------- UnTangled Full Suite RPCs ----------
+
+	devices_list: {
+		call: function() {
+			const u = cursor();
+			const arp = {};
+			for (let line in slice(split(readfile('/proc/net/arp') ?? '', '\n'), 1)) {
+				const f = split(trim(line), /[ \t]+/);
+				if (length(f) >= 6 && f[3] != '00:00:00:00:00:00' && (f[5] == 'br-lan' || index(f[5], 'lan') == 0 || match(f[5], /^phy[0-9]+-ap/))) {
+					arp[uc(f[3])] = { ip: f[0], flags: f[2], dev: f[5] };
+				}
+			}
+
+			const leases = {};
+			for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
+				const f = split(trim(line), /[ \t]+/);
+				if (length(f) >= 4) {
+					const m = uc(f[1]);
+					leases[m] = { ip: f[2], name: f[3] != '*' ? f[3] : '', exp: +f[0] };
+				}
+			}
+
+			const staticHosts = {};
+			u.foreach('dhcp', 'host', (s) => {
+				if (!s.mac) return;
+				const mList = type(s.mac) == 'array' ? s.mac : [s.mac];
+				for (let rawM in mList) {
+					const m = uc(trim('' + rawM));
+					staticHosts[m] = { section: s['.name'], ip: s.ip || '', name: s.name || '' };
+				}
+			});
+
+			const blockedMacs = {};
+			const schedules = {};
+			u.foreach('firewall', 'rule', (s) => {
+				const n = s['.name'] || '';
+				if (index(n, 'glasswrt_pause_') == 0 && s.enabled != '0' && s.src_mac) {
+					const m = uc(trim('' + s.src_mac));
+					blockedMacs[m] = n;
+				} else if (index(n, 'glasswrt_sched_') == 0 && s.src_mac) {
+					const m = uc(trim('' + s.src_mac));
+					schedules[m] = {
+						section: n,
+						enabled: s.enabled != '0',
+						weekdays: s.weekdays || 'Mon Tue Wed Thu Fri Sat Sun',
+						start_time: s.start_time || '22:00:00',
+						stop_time: s.stop_time || '06:30:00',
+						name: s.name || ''
+					};
+				}
+			});
+
+			const wifiData = getWifiClients();
+			const wifiByMac = {};
+			for (let wc in (wifiData.clients || []))
+				wifiByMac[uc(wc.mac)] = wc;
+
+			const allMacs = {};
+			for (let m in keys(arp)) allMacs[m] = true;
+			for (let m in keys(leases)) allMacs[m] = true;
+			for (let m in keys(staticHosts)) allMacs[m] = true;
+			for (let m in keys(wifiByMac)) allMacs[m] = true;
+
+			const devices = [];
+			for (let mac in keys(allMacs)) {
+				if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/)) continue;
+				const wc = wifiByMac[mac];
+				const st = staticHosts[mac];
+				const ls = leases[mac];
+				const ar = arp[mac];
+				const ip = st?.ip || ls?.ip || ar?.ip || '—';
+				const name = st?.name || ls?.name || mac;
+				const online = !!wc || (ar && ar.flags != '0x0');
+				push(devices, {
+					mac,
+					ip,
+					name,
+					online,
+					band: wc ? wc.band : 'Wired',
+					ssid: wc ? wc.ssid : 'Ethernet / LAN',
+					signal: wc ? wc.signal : null,
+					rx_rate: wc ? wc.rx_rate : null,
+					tx_rate: wc ? wc.tx_rate : null,
+					fixed_ip: st?.ip || null,
+					fixed_section: st?.section || null,
+					blocked: !!blockedMacs[mac],
+					schedule: schedules[mac] || null
+				});
+			}
+
+			sort(devices, (a, b) => {
+				if (a.online != b.online) return a.online ? -1 : 1;
+				return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+			});
+
+			return { devices };
+		}
+	},
+
+	device_reserve: {
+		args: { mac: '', ip: '', name: '', remove: false },
+		call: function(req) {
+			const mac = uc(trim('' + (req.args?.mac || '')));
+			const ip = trim('' + (req.args?.ip || ''));
+			const name = replace(trim('' + (req.args?.name || '')), /[^a-zA-Z0-9._-]/g, '');
+			const remove = !!req.args?.remove;
+			if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/))
+				return { ok: false, error: 'Invalid MAC address' };
+
+			const secId = 'gw_' + lc(replace(mac, /:/g, ''));
+			const u = cursor();
+			// Remove any existing host matching this MAC if removing
+			let existingSec = null;
+			u.foreach('dhcp', 'host', (s) => {
+				if (uc(trim('' + (s.mac || ''))) == mac) existingSec = s['.name'];
+			});
+
+			if (remove) {
+				if (existingSec) u.delete('dhcp', existingSec);
+				if (u.get('dhcp', secId)) u.delete('dhcp', secId);
+				u.commit('dhcp');
+				const p = popen('/etc/init.d/dnsmasq reload >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+				return { ok: true, removed: true };
+			}
+
+			if (!match(ip, /^([0-9]{1,3}\.){3}[0-9]{1,3}$/))
+				return { ok: false, error: 'Invalid IPv4 address' };
+
+			const target = existingSec || secId;
+			if (!u.get('dhcp', target))
+				u.set('dhcp', target, 'host');
+			u.set('dhcp', target, 'mac', lc(mac));
+			u.set('dhcp', target, 'ip', ip);
+			if (length(name)) u.set('dhcp', target, 'name', name);
+			u.commit('dhcp');
+			const p = popen('/etc/init.d/dnsmasq reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, mac, ip, name };
+		}
+	},
+
+	device_block: {
+		args: { mac: '', name: '', blocked: true },
+		call: function(req) {
+			const mac = uc(trim('' + (req.args?.mac || '')));
+			const blocked = !!req.args?.blocked;
+			const cleanName = replace(trim('' + (req.args?.name || 'Device')), /[^a-zA-Z0-9 ._-]/g, '');
+			if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/))
+				return { ok: false, error: 'Invalid MAC address' };
+
+			const secId = 'glasswrt_pause_' + lc(replace(mac, /:/g, ''));
+			const u = cursor();
+			if (blocked) {
+				if (!u.get('firewall', secId)) u.set('firewall', secId, 'rule');
+				u.set('firewall', secId, 'name', `Block ${cleanName}`);
+				u.set('firewall', secId, 'src', 'lan');
+				u.set('firewall', secId, 'dest', 'wan');
+				u.set('firewall', secId, 'src_mac', lc(mac));
+				u.set('firewall', secId, 'target', 'REJECT');
+				u.set('firewall', secId, 'enabled', '1');
+			} else {
+				u.delete('firewall', secId);
+			}
+			u.commit('firewall');
+
+			// Ensure top priority nft block hook for instant drop + conntrack flush
+			const hexTag = lc(replace(mac, /:/g, ''));
+			const shCmd = blocked
+				? `fw4 reload >/dev/null 2>&1; nft add table inet glasswrt 2>/dev/null; nft add chain inet glasswrt pause_fwd '{ type filter hook forward priority -5; policy accept; }' 2>/dev/null; nft delete rule inet glasswrt pause_fwd handle $(nft -a list chain inet glasswrt pause_fwd 2>/dev/null | grep -i '${mac}' | awk '{print $NF}') 2>/dev/null; nft insert rule inet glasswrt pause_fwd ether saddr ${lc(mac)} counter reject 2>/dev/null; conntrack -D 2>/dev/null || true`
+				: `fw4 reload >/dev/null 2>&1; for h in $(nft -a list chain inet glasswrt pause_fwd 2>/dev/null | grep -i '${mac}' | awk '{print $NF}'); do nft delete rule inet glasswrt pause_fwd handle $h 2>/dev/null; done`;
+			const p = popen(`(${shCmd}) >/dev/null 2>&1 &`, 'r');
+			if (p) p.close();
+			return { ok: true, mac, blocked };
+		}
+	},
+
+	device_wake: {
+		args: { mac: '' },
+		call: function(req) {
+			const mac = uc(trim('' + (req.args?.mac || '')));
+			if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/))
+				return { ok: false, error: 'Invalid MAC address' };
+			const bin = access('/usr/bin/etherwake') ? '/usr/bin/etherwake' : (access('/usr/sbin/etherwake') ? '/usr/sbin/etherwake' : null);
+			if (!bin)
+				return { ok: false, error: 'etherwake not installed (install etherwake in Software)' };
+			const p = popen(`${bin} -i br-lan '${lc(mac)}' 2>&1`, 'r');
+			const out = p ? p.read('all') : '';
+			const rc = p ? p.close() : 0;
+			return { ok: rc == 0, output: trim(out || `Magic packet sent to ${mac}`) };
+		}
+	},
+
+	schedule_save: {
+		args: { mac: '', name: '', weekdays: '', start_time: '', stop_time: '', enabled: true, remove: false },
+		call: function(req) {
+			const mac = uc(trim('' + (req.args?.mac || '')));
+			if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/))
+				return { ok: false, error: 'Invalid MAC address' };
+			const secId = 'glasswrt_sched_' + lc(replace(mac, /:/g, ''));
+			const u = cursor();
+			if (req.args?.remove) {
+				u.delete('firewall', secId);
+				u.commit('firewall');
+				const p = popen('fw4 reload >/dev/null 2>&1 &', 'r');
+				if (p) p.close();
+				return { ok: true, removed: true };
+			}
+			const cleanName = replace(trim('' + (req.args?.name || mac)), /[^a-zA-Z0-9 ._-]/g, '');
+			const wdays = replace(trim('' + (req.args?.weekdays || 'Mon Tue Wed Thu Fri Sat Sun')), /[^a-zA-Z ]/g, '');
+			const st = match('' + (req.args?.start_time || ''), /^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/) ? ('' + req.args.start_time) : '22:00:00';
+			const et = match('' + (req.args?.stop_time || ''), /^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$/) ? ('' + req.args.stop_time) : '06:30:00';
+			const stFull = length(st) == 5 ? `${st}:00` : st;
+			const etFull = length(et) == 5 ? `${et}:00` : et;
+
+			if (!u.get('firewall', secId)) u.set('firewall', secId, 'rule');
+			u.set('firewall', secId, 'name', `Schedule ${cleanName}`);
+			u.set('firewall', secId, 'src', 'lan');
+			u.set('firewall', secId, 'dest', 'wan');
+			u.set('firewall', secId, 'src_mac', lc(mac));
+			u.set('firewall', secId, 'weekdays', length(wdays) ? wdays : 'Mon Tue Wed Thu Fri Sat Sun');
+			u.set('firewall', secId, 'start_time', stFull);
+			u.set('firewall', secId, 'stop_time', etFull);
+			u.set('firewall', secId, 'target', 'REJECT');
+			u.set('firewall', secId, 'enabled', req.args?.enabled !== false ? '1' : '0');
+			u.commit('firewall');
+			const p = popen('fw4 reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, mac, start_time: stFull, stop_time: etFull };
+		}
+	},
+
+	net_extras: {
+		call: function() {
+			const u = cursor();
+
+			// Mesh 802.11r/k/v + dawn
+			let rCount = 0;
+			let apCount = 0;
+			u.foreach('wireless', 'wifi-iface', (s) => {
+				if ((s.mode || 'ap') != 'ap' || s.disabled == '1') return;
+				apCount++;
+				if (s.ieee80211r == '1') rCount++;
+			});
+			const dawnInstalled = access('/usr/sbin/dawn') || access('/etc/init.d/dawn');
+			let backhaul = 'wireless';
+			for (let dev in ['wan', 'lan1', 'lan2']) {
+				if (trim(readfile(`/sys/class/net/${dev}/operstate`) ?? '') == 'up') backhaul = 'wired';
+			}
+
+			// Tailscale
+			const tsInstalled = access('/usr/sbin/tailscale') || access('/usr/bin/tailscale');
+			let tsLoggedIn = false;
+			let tsSelfIp = '—';
+			let tsDomain = '—';
+			const tsPeers = [];
+			if (tsInstalled) {
+				const pt = popen('tailscale status --json 2>/dev/null', 'r');
+				const tsOut = pt ? pt.read('all') : '';
+				if (pt) pt.close();
+				try {
+					const tj = json(tsOut);
+					tsLoggedIn = tj?.BackendState == 'Running';
+					tsSelfIp = tj?.Self?.TailscaleIPs?.[0] || '—';
+					tsDomain = tj?.MagicDNSSuffix || '—';
+					if (tj?.Self) {
+						push(tsPeers, {
+							name: tj.Self.HostName || 'Router',
+							ip: tsSelfIp,
+							os: tj.Self.OS || 'linux',
+							online: tsLoggedIn,
+							is_self: true
+						});
+					}
+					if (tj?.Peer) {
+						for (let pk in keys(tj.Peer)) {
+							const pr = tj.Peer[pk];
+							push(tsPeers, {
+								name: pr.HostName || pk,
+								ip: pr.TailscaleIPs?.[0] || '—',
+								os: pr.OS || 'device',
+								online: !!pr.Online,
+								is_self: false
+							});
+						}
+					}
+				} catch (e) {}
+			}
+
+			// WireGuard
+			const wgInstalled = access('/usr/bin/wg');
+			let wgIface = 'wg0';
+			let wgUp = false;
+			let wgPort = 51820;
+			let wgPub = '';
+			const wgPeers = [];
+			u.foreach('network', 'interface', (s) => {
+				if (s.proto == 'wireguard') {
+					wgIface = s['.name'];
+					wgPort = +(s.listen_port || 51820);
+				}
+			});
+			if (wgInstalled) {
+				const pw = popen('wg show 2>/dev/null', 'r');
+				const wgOut = pw ? pw.read('all') : '';
+				if (pw) pw.close();
+				let curPeer = null;
+				for (let line in split(wgOut, '\n')) {
+					const t = trim(line);
+					const im = match(t, /^interface:[ \t]*(.+)$/);
+					if (im) { wgIface = im[1]; wgUp = true; }
+					const pm = match(t, /^public key:[ \t]*(.+)$/);
+					if (pm && !length(wgPub)) wgPub = pm[1];
+					const lm = match(t, /^listening port:[ \t]*([0-9]+)$/);
+					if (lm) wgPort = +lm[1];
+					const prM = match(t, /^peer:[ \t]*(.+)$/);
+					if (prM) {
+						if (curPeer) push(wgPeers, curPeer);
+						curPeer = { public_key: prM[1], endpoint: '—', handshake: 'never', transfer: '0 B / 0 B' };
+					}
+					if (curPeer) {
+						const epM = match(t, /^endpoint:[ \t]*(.+)$/);
+						if (epM) curPeer.endpoint = epM[1];
+						const hsM = match(t, /^latest handshake:[ \t]*(.+)$/);
+						if (hsM) curPeer.handshake = hsM[1];
+						const trM = match(t, /^transfer:[ \t]*(.+)$/);
+						if (trM) curPeer.transfer = trM[1];
+					}
+				}
+				if (curPeer) push(wgPeers, curPeer);
+			}
+
+			// OpenVPN
+			const ovpnInstalled = access('/etc/init.d/openvpn');
+			const ovpnInstances = [];
+			u.foreach('openvpn', 'openvpn', (s) => {
+				push(ovpnInstances, { name: s['.name'], enabled: s.enabled == '1' });
+			});
+			let ovpnRunning = false;
+			if (ovpnInstalled) {
+				const po = popen('pgrep openvpn >/dev/null 2>&1; echo $?', 'r');
+				const or = po ? trim(po.read('all') ?? '1') : '1';
+				if (po) po.close();
+				ovpnRunning = (or == '0');
+			}
+
+			// SQM Smart Queue
+			const sqmInstalled = access('/etc/init.d/sqm') || access('/usr/lib/sqm');
+			let sqmCfg = { installed: sqmInstalled, enabled: false, iface: 'wan', down_kbps: 100000, up_kbps: 50000, qdisc: 'cake' };
+			u.foreach('sqm', 'queue', (s) => {
+				sqmCfg = {
+					installed: sqmInstalled,
+					section: s['.name'],
+					enabled: s.enabled == '1',
+					iface: s.interface || getDefaultWanIface() || 'wan',
+					down_kbps: +(s.download || 100000),
+					up_kbps: +(s.upload || 50000),
+					qdisc: s.qdisc || 'cake'
+				};
+			});
+
+			// DDNS
+			const ddnsInstalled = access('/etc/config/ddns') || access('/usr/lib/ddns');
+			const ddnsEntries = [];
+			u.foreach('ddns', 'service', (s) => {
+				push(ddnsEntries, {
+					section: s['.name'],
+					service_name: s.service_name || 'custom',
+					domain: s.domain || s.lookup_host || s['.name'],
+					enabled: s.enabled == '1',
+					iface: s.interface || 'wan'
+				});
+			});
+
+			// Dual WAN + route metrics
+			const mwanInstalled = access('/etc/config/mwan3');
+			let wanMetric = +(u.get('network', 'wan', 'metric') || 10);
+			let wwanMetric = +(u.get('network', 'wwan', 'metric') || 20);
+
+			// UPnP
+			const upnpInstalled = access('/etc/init.d/miniupnpd');
+			const upnpEnabled = u.get('upnpd', 'config', 'enabled') == '1';
+			const upnpSecure = u.get('upnpd', 'config', 'secure_mode') != '0';
+			const upnpLeases = [];
+			const leaseRaw = readfile('/var/run/miniupnpd.leases');
+			if (leaseRaw) {
+				for (let l in split(leaseRaw, '\n')) {
+					if (length(trim(l))) push(upnpLeases, trim(l));
+				}
+			}
+
+			// IPv6
+			const wan6Disabled = u.get('network', 'wan6', 'disabled') == '1';
+			const dhcpv6Mode = u.get('dhcp', 'lan', 'dhcpv6') || 'server';
+			const customDnsRaw = u.get('network', 'wan6', 'dns') || u.get('network', 'lan', 'dns') || [];
+			const customDns = type(customDnsRaw) == 'array' ? customDnsRaw : (length(trim('' + customDnsRaw)) ? split(trim('' + customDnsRaw), /[ \t]+/) : []);
+
+			// AdGuard Protection switches + banip
+			let agBase = getAdguardBase();
+			let agStat = fetchJson(`${agBase}/control/status`);
+			if (!agStat && agBase != 'http://127.0.0.1:3000') {
+				agBase = 'http://127.0.0.1:3000';
+				agStat = fetchJson(`${agBase}/control/status`);
+			}
+			const sbStat = agStat ? fetchJson(`${agBase}/control/safebrowsing/status`) : null;
+			const parStat = agStat ? fetchJson(`${agBase}/control/parental/status`) : null;
+			const ssStat = agStat ? fetchJson(`${agBase}/control/safesearch/status`) : null;
+
+			// DMZ + Port Forwards
+			const dmzIp = u.get('firewall', 'glasswrt_dmz', 'dest_ip') || '';
+			const forwards = [];
+			u.foreach('firewall', 'redirect', (s) => {
+				if (s['.name'] == 'glasswrt_dmz') return;
+				push(forwards, {
+					section: s['.name'],
+					name: s.name || s['.name'],
+					proto: s.proto || 'tcp',
+					src_dport: s.src_dport || '',
+					dest_ip: s.dest_ip || '',
+					dest_port: s.dest_port || s.src_dport || '',
+					enabled: s.enabled != '0'
+				});
+			});
+
+			return {
+				mesh: { roaming: rCount > 0, dawn_installed: dawnInstalled, backhaul, ap_count: apCount },
+				tailscale: { installed: tsInstalled, logged_in: tsLoggedIn, self_ip: tsSelfIp, domain: tsDomain, peers: tsPeers },
+				wireguard: { installed: wgInstalled, iface: wgIface, up: wgUp, port: wgPort, public_key: wgPub, peers: wgPeers },
+				openvpn: { installed: ovpnInstalled, running: ovpnRunning, instances: ovpnInstances },
+				sqm: sqmCfg,
+				ddns: { installed: ddnsInstalled, entries: ddnsEntries },
+				dualwan: { installed: mwanInstalled, wan_metric: wanMetric, wwan_metric: wwanMetric },
+				upnp: { installed: upnpInstalled, enabled: upnpEnabled, secure_mode: upnpSecure, leases: slice(upnpLeases, 0, 12) },
+				ipv6: { wan6_enabled: !wan6Disabled, dhcpv6_mode: dhcpv6Mode, custom_dns: customDns },
+				protection: {
+					reachable: !!agStat,
+					ads: !!agStat?.protection_enabled,
+					safebrowsing: !!sbStat?.enabled,
+					parental: !!parStat?.enabled,
+					safesearch: !!ssStat?.enabled,
+					banip_installed: access('/etc/init.d/banip')
+				},
+				dmz_ip: dmzIp,
+				port_forwards: forwards
+			};
+		}
+	},
+
+	mesh_save: {
+		args: { roaming: true },
+		call: function(req) {
+			const val = req.args?.roaming ? '1' : '0';
+			const u = cursor();
+			u.foreach('wireless', 'wifi-iface', (s) => {
+				if ((s.mode || 'ap') != 'ap') return;
+				u.set('wireless', s['.name'], 'ieee80211r', val);
+				u.set('wireless', s['.name'], 'ieee80211k', val);
+				u.set('wireless', s['.name'], 'ieee80211v', val);
+			});
+			u.commit('wireless');
+			const p = popen('/sbin/wifi reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, roaming: val == '1' };
+		}
+	},
+
+	vpn_action: {
+		args: { kind: '', action: '', iface: 'wg0', peer_name: '' },
+		call: function(req) {
+			const kind = '' + (req.args?.kind || '');
+			const action = '' + (req.args?.action || '');
+			const iface = replace('' + (req.args?.iface || 'wg0'), /[^a-zA-Z0-9_-]/g, '') || 'wg0';
+			if (kind == 'tailscale') {
+				const cmd = action == 'up' ? 'tailscale up --accept-routes >/tmp/.ios_ts.log 2>&1 &' : 'tailscale down >/dev/null 2>&1 &';
+				const p = popen(cmd, 'r');
+				if (p) p.close();
+				return { ok: true, message: action == 'up' ? 'Tailscale starting…' : 'Tailscale disconnected' };
+			}
+			if (kind == 'wireguard') {
+				if (action == 'add_peer') {
+					if (!access('/usr/bin/wg'))
+						return { ok: false, error: 'wireguard-tools not installed (install wireguard-tools in Software)' };
+					const pKeyGen = popen('PRIV=$(wg genkey); PUB=$(echo "$PRIV" | wg pubkey); echo "$PRIV|$PUB"', 'r');
+					const kOut = trim(pKeyGen ? pKeyGen.read('all') : '');
+					if (pKeyGen) pKeyGen.close();
+					const kp = split(kOut, '|');
+					if (length(kp) < 2) return { ok: false, error: 'Key generation failed' };
+					const clientPriv = kp[0], clientPub = kp[1];
+					const u = cursor();
+					const peerSec = 'gw_peer_' + time();
+					u.set('network', peerSec, `wireguard_${iface}`);
+					u.set('network', peerSec, 'description', replace('' + (req.args?.peer_name || 'Phone'), /[^a-zA-Z0-9 ._-]/g, ''));
+					u.set('network', peerSec, 'public_key', clientPub);
+					u.set('network', peerSec, 'route_allowed_ips', '1');
+					u.set('network', peerSec, 'allowed_ips', ['10.66.66.10/32']);
+					u.commit('network');
+					const pRel = popen(`/sbin/ifup '${iface}' >/dev/null 2>&1 &`, 'r');
+					if (pRel) pRel.close();
+					const srvPubP = popen(`wg show '${iface}' public-key 2>/dev/null`, 'r');
+					const srvPub = trim(srvPubP ? srvPubP.read('all') : '');
+					if (srvPubP) srvPubP.close();
+					const lanIp = u.get('network', 'lan', 'ipaddr') || '10.0.0.1';
+					const srvPort = u.get('network', iface, 'listen_port') || '51820';
+					const confText = `[Interface]\nPrivateKey = ${clientPriv}\nAddress = 10.66.66.10/32\nDNS = ${lanIp}\n\n[Peer]\nPublicKey = ${srvPub || '<ROUTER_PUBLIC_KEY>'}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = <YOUR_PUBLIC_IP>:${srvPort}\nPersistentKeepalive = 25\n`;
+					return { ok: true, config: confText, public_key: clientPub };
+				}
+				const cmd = action == 'up' ? `/sbin/ifup '${iface}' >/dev/null 2>&1 &` : `/sbin/ifdown '${iface}' >/dev/null 2>&1 &`;
+				const p = popen(cmd, 'r');
+				if (p) p.close();
+				return { ok: true, message: `WireGuard ${iface} ${action}` };
+			}
+			if (kind == 'openvpn') {
+				if (!access('/etc/init.d/openvpn'))
+					return { ok: false, error: 'OpenVPN not installed' };
+				const cmd = action == 'up' ? '/etc/init.d/openvpn start >/dev/null 2>&1 &' : '/etc/init.d/openvpn stop >/dev/null 2>&1 &';
+				const p = popen(cmd, 'r');
+				if (p) p.close();
+				return { ok: true, message: `OpenVPN ${action}` };
+			}
+			return { ok: false, error: 'Unknown VPN kind' };
+		}
+	},
+
+	sqm_save: {
+		args: { enabled: false, iface: 'wan', down_mbps: 100, up_mbps: 50, qdisc: 'cake' },
+		call: function(req) {
+			if (!access('/etc/init.d/sqm') && !access('/etc/config/sqm'))
+				return { ok: false, error: 'sqm-scripts not installed — install sqm-scripts in Software tab' };
+			const iface = replace('' + (req.args?.iface || 'wan'), /[^a-zA-Z0-9._-]/g, '') || 'wan';
+			const qdisc = (req.args?.qdisc == 'fq_codel') ? 'fq_codel' : 'cake';
+			const downK = int((+req.args?.down_mbps || 100) * 950);
+			const upK = int((+req.args?.up_mbps || 50) * 950);
+			const en = req.args?.enabled ? '1' : '0';
+			const u = cursor();
+			let sec = 'eth1';
+			u.foreach('sqm', 'queue', (s) => { sec = s['.name']; });
+			if (!u.get('sqm', sec)) u.set('sqm', sec, 'queue');
+			u.set('sqm', sec, 'interface', iface);
+			u.set('sqm', sec, 'download', `${downK}`);
+			u.set('sqm', sec, 'upload', `${upK}`);
+			u.set('sqm', sec, 'qdisc', qdisc);
+			u.set('sqm', sec, 'script', qdisc == 'cake' ? 'piece_of_cake.qos' : 'simplest.qos');
+			u.set('sqm', sec, 'enabled', en);
+			u.commit('sqm');
+			const p = popen(`/etc/init.d/sqm ${en == '1' ? 'restart' : 'stop'} >/dev/null 2>&1 &`, 'r');
+			if (p) p.close();
+			return { ok: true, enabled: en == '1', down_kbps: downK, up_kbps: upK };
+		}
+	},
+
+	ddns_save: {
+		args: { action: 'toggle', section: '', service_name: 'duckdns.org', domain: '', username: '', password: '', enabled: true },
+		call: function(req) {
+			const act = '' + (req.args?.action || '');
+			const u = cursor();
+			if (act == 'add') {
+				if (!access('/etc/config/ddns')) {
+					writefile('/etc/config/ddns', '');
+				}
+				const dom = replace(trim('' + (req.args?.domain || '')), /[^a-zA-Z0-9._-]/g, '');
+				if (!length(dom)) return { ok: false, error: 'Invalid domain' };
+				const sec = 'gw_' + replace(dom, /\./g, '_');
+				u.set('ddns', sec, 'service');
+				u.set('ddns', sec, 'service_name', trim('' + (req.args?.service_name || 'duckdns.org')));
+				u.set('ddns', sec, 'lookup_host', dom);
+				u.set('ddns', sec, 'domain', dom);
+				u.set('ddns', sec, 'username', trim('' + (req.args?.username || '')));
+				u.set('ddns', sec, 'password', '' + (req.args?.password || ''));
+				u.set('ddns', sec, 'interface', 'wan');
+				u.set('ddns', sec, 'ip_source', 'network');
+				u.set('ddns', sec, 'ip_network', 'wan');
+				u.set('ddns', sec, 'use_syslog', '2');
+				u.set('ddns', sec, 'enabled', '1');
+				u.commit('ddns');
+			} else if (act == 'toggle') {
+				const sec = replace('' + (req.args?.section || ''), /[^a-zA-Z0-9_-]/g, '');
+				if (length(sec) && u.get('ddns', sec)) {
+					u.set('ddns', sec, 'enabled', req.args?.enabled ? '1' : '0');
+					u.commit('ddns');
+				}
+			} else if (act == 'delete') {
+				const sec = replace('' + (req.args?.section || ''), /[^a-zA-Z0-9_-]/g, '');
+				if (length(sec)) {
+					u.delete('ddns', sec);
+					u.commit('ddns');
+				}
+			}
+			const p = popen('[ -x /etc/init.d/ddns ] && /etc/init.d/ddns restart >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true };
+		}
+	},
+
+	dualwan_save: {
+		args: { mode: 'failover', wan_metric: 10, wwan_metric: 20 },
+		call: function(req) {
+			const wm = int(+req.args?.wan_metric || 10);
+			const wwm = int(+req.args?.wwan_metric || 20);
+			const u = cursor();
+			if (u.get('network', 'wan')) u.set('network', 'wan', 'metric', `${wm}`);
+			if (u.get('network', 'wwan')) u.set('network', 'wwan', 'metric', `${wwm}`);
+			u.commit('network');
+			const p = popen('/etc/init.d/network reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, wan_metric: wm, wwan_metric: wwm };
+		}
+	},
+
+	upnp_save: {
+		args: { enabled: false, secure_mode: true },
+		call: function(req) {
+			if (!access('/etc/init.d/miniupnpd'))
+				return { ok: false, error: 'miniupnpd not installed — install miniupnpd in Software tab' };
+			const u = cursor();
+			if (!u.get('upnpd', 'config')) u.set('upnpd', 'config', 'upnpd');
+			u.set('upnpd', 'config', 'enabled', req.args?.enabled ? '1' : '0');
+			u.set('upnpd', 'config', 'secure_mode', req.args?.secure_mode ? '1' : '0');
+			u.commit('upnpd');
+			const p = popen(`/etc/init.d/miniupnpd ${req.args?.enabled ? 'restart' : 'stop'} >/dev/null 2>&1 &`, 'r');
+			if (p) p.close();
+			return { ok: true, enabled: !!req.args?.enabled };
+		}
+	},
+
+	ipv6_save: {
+		args: { wan6_enabled: true, dhcpv6_mode: 'server', dns_servers: [] },
+		call: function(req) {
+			const mode = (req.args?.dhcpv6_mode in ['server', 'relay', 'disabled']) ? req.args.dhcpv6_mode : 'server';
+			const u = cursor();
+			if (u.get('network', 'wan6')) {
+				u.set('network', 'wan6', 'disabled', req.args?.wan6_enabled ? '0' : '1');
+				const dnsList = [];
+				if (type(req.args?.dns_servers) == 'array') {
+					for (let d in req.args.dns_servers) {
+						const cleanD = replace(trim('' + d), /[^0-9a-fA-F.:]/g, '');
+						if (length(cleanD)) push(dnsList, cleanD);
+					}
+				}
+				if (length(dnsList)) {
+					u.set('network', 'wan6', 'peerdns', '0');
+					u.set('network', 'wan6', 'dns', dnsList);
+				} else {
+					u.delete('network', 'wan6', 'peerdns');
+					u.delete('network', 'wan6', 'dns');
+				}
+				u.commit('network');
+			}
+			if (u.get('dhcp', 'lan')) {
+				u.set('dhcp', 'lan', 'dhcpv6', mode);
+				u.set('dhcp', 'lan', 'ra', mode);
+				u.commit('dhcp');
+			}
+			const p = popen('(/etc/init.d/network reload; /etc/init.d/odhcpd reload) >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true };
+		}
+	},
+
+	protection_save: {
+		args: { feature: '', enabled: true },
+		call: function(req) {
+			const feat = '' + (req.args?.feature || '');
+			const en = !!req.args?.enabled;
+			let base = getAdguardBase();
+			if (!fetchJson(`${base}/control/status`) && base != 'http://127.0.0.1:3000')
+				base = 'http://127.0.0.1:3000';
+			if (feat == 'ads')
+				fetchJson(`${base}/control/protection`, sprintf('{"enabled":%s}', en ? 'true' : 'false'));
+			else if (feat == 'safebrowsing')
+				fetchJson(`${base}/control/safebrowsing/${en ? 'enable' : 'disable'}`, '{}');
+			else if (feat == 'parental')
+				fetchJson(`${base}/control/parental/${en ? 'enable' : 'disable'}`, '{}');
+			else if (feat == 'safesearch')
+				fetchJson(`${base}/control/safesearch/settings`, sprintf('{"enabled":%s}', en ? 'true' : 'false'));
+			return { ok: true, feature: feat, enabled: en };
+		}
+	},
+
+	dmz_save: {
+		args: { ip: '' },
+		call: function(req) {
+			const ip = trim('' + (req.args?.ip || ''));
+			const u = cursor();
+			if (!length(ip)) {
+				u.delete('firewall', 'glasswrt_dmz');
+			} else {
+				if (!match(ip, /^([0-9]{1,3}\.){3}[0-9]{1,3}$/))
+					return { ok: false, error: 'Invalid DMZ IPv4 address' };
+				u.set('firewall', 'glasswrt_dmz', 'redirect');
+				u.set('firewall', 'glasswrt_dmz', 'name', 'DMZ Host');
+				u.set('firewall', 'glasswrt_dmz', 'src', 'wan');
+				u.set('firewall', 'glasswrt_dmz', 'dest', 'lan');
+				u.set('firewall', 'glasswrt_dmz', 'proto', 'all');
+				u.set('firewall', 'glasswrt_dmz', 'dest_ip', ip);
+				u.set('firewall', 'glasswrt_dmz', 'target', 'DNAT');
+			}
+			u.commit('firewall');
+			const p = popen('fw4 reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, dmz_ip: ip };
+		}
+	},
+
+	port_forward_save: {
+		args: { action: 'add', section: '', name: '', proto: 'tcp', src_dport: '', dest_ip: '', dest_port: '', enabled: true },
+		call: function(req) {
+			const act = '' + (req.args?.action || '');
+			const u = cursor();
+			if (act == 'add') {
+				const dport = replace('' + (req.args?.src_dport || ''), /[^0-9-]/g, '');
+				const ip = trim('' + (req.args?.dest_ip || ''));
+				const iport = replace('' + (req.args?.dest_port || dport), /[^0-9-]/g, '');
+				const proto = (req.args?.proto in ['tcp', 'udp', 'tcp udp']) ? req.args.proto : 'tcp';
+				const cleanName = replace(trim('' + (req.args?.name || 'PortForward')), /[^a-zA-Z0-9 ._-]/g, '');
+				if (!length(dport) || !match(ip, /^([0-9]{1,3}\.){3}[0-9]{1,3}$/))
+					return { ok: false, error: 'Valid port and LAN IP required' };
+				const sec = 'gw_fwd_' + time();
+				u.set('firewall', sec, 'redirect');
+				u.set('firewall', sec, 'name', cleanName);
+				u.set('firewall', sec, 'src', 'wan');
+				u.set('firewall', sec, 'dest', 'lan');
+				u.set('firewall', sec, 'proto', proto);
+				u.set('firewall', sec, 'src_dport', dport);
+				u.set('firewall', sec, 'dest_ip', ip);
+				u.set('firewall', sec, 'dest_port', iport);
+				u.set('firewall', sec, 'target', 'DNAT');
+				u.set('firewall', sec, 'enabled', '1');
+				u.commit('firewall');
+			} else if (act == 'toggle') {
+				const sec = replace('' + (req.args?.section || ''), /[^a-zA-Z0-9_-]/g, '');
+				if (length(sec) && u.get('firewall', sec)) {
+					u.set('firewall', sec, 'enabled', req.args?.enabled ? '1' : '0');
+					u.commit('firewall');
+				}
+			} else if (act == 'delete') {
+				const sec = replace('' + (req.args?.section || ''), /[^a-zA-Z0-9_-]/g, '');
+				if (length(sec)) {
+					u.delete('firewall', sec);
+					u.commit('firewall');
+				}
+			}
+			const p = popen('fw4 reload >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true };
+		}
+	},
+
+	network_doctor: {
+		call: function() {
+			const checks = [];
+			const defWan = getDefaultWanIface();
+			if (defWan) {
+				const p1 = pingHost('1.1.1.1', '4');
+				push(checks, {
+					title: p1.ok ? `Internet connection is up (${defWan}).` : `Uplink ${defWan} cannot reach 1.1.1.1`,
+					detail: p1.ok ? `RTT ${p1.avg_ms} ms · ${p1.loss}% packet loss` : 'Check upstream cable, modem or hotspot login.',
+					status: p1.ok ? 'ok' : 'err'
+				});
+			} else {
+				push(checks, {
+					title: 'No default internet route found.',
+					detail: 'Neither WAN nor WWAN currently holds the default route.',
+					status: 'err'
+				});
+			}
+
+			// Memory check
+			const mem = parseMemInfo();
+			const ramPct = mem.total > 0 ? int((mem.used * 100.0) / mem.total) : 0;
+			push(checks, {
+				title: `Memory usage is ${ramPct < 80 ? 'healthy' : 'elevated'} (${ramPct}%).`,
+				detail: `${int(mem.used / 1048576)} MB used of ${int(mem.total / 1048576)} MB total RAM`,
+				status: ramPct < 80 ? 'ok' : 'warn'
+			});
+
+			// AdGuard / DNS check
+			let agBase = getAdguardBase();
+			let ag = fetchJson(`${agBase}/control/status`);
+			if (!ag && agBase != 'http://127.0.0.1:3000') ag = fetchJson('http://127.0.0.1:3000/control/status');
+			push(checks, {
+				title: ag ? 'AdGuard Home & DNS filter running.' : 'AdGuard API unreachable (using dnsmasq).',
+				detail: ag ? (ag.protection_enabled ? 'DNS ad & tracker blocking enabled' : 'AdGuard running, filtering paused') : 'Standard dnsmasq resolver active',
+				status: ag ? (ag.protection_enabled ? 'ok' : 'warn') : 'ok'
+			});
+
+			// Wi-Fi radio health
+			const wc = getWifiClients();
+			push(checks, {
+				title: length(wc.radios) ? `Wi-Fi radios responsive (${length(wc.radios)} APs active).` : 'No active Wi-Fi AP radios detected.',
+				detail: `${length(wc.clients)} connected wireless stations`,
+				status: length(wc.radios) ? 'ok' : 'warn'
+			});
+
+			// Overlay flash space
+			const pd = popen('df -k /overlay / 2>/dev/null | tail -n 1', 'r');
+			const dfOut = trim(pd ? pd.read('all') : '');
+			if (pd) pd.close();
+			const dfF = split(dfOut, /[ \t]+/);
+			if (length(dfF) >= 5) {
+				const freePct = 100 - int(replace(dfF[4], '%', ''));
+				push(checks, {
+					title: freePct > 15 ? `Overlay flash storage healthy (${freePct}% free).` : `Low flash storage (${freePct}% free).`,
+					detail: `${int(+dfF[3] / 1024)} MB available`,
+					status: freePct > 15 ? 'ok' : 'warn'
+				});
+			}
+
+			// System log errors
+			const pl = popen('logread -l 80 2>/dev/null | grep -iE "\\berr\\b|crit|alert|fail" | wc -l', 'r');
+			const errCnt = int(trim(pl ? pl.read('all') : '0'));
+			if (pl) pl.close();
+			push(checks, {
+				title: errCnt > 0 ? `${errCnt} warning/error event(s) in recent system log.` : 'No critical errors in recent system log.',
+				detail: errCnt > 0 ? 'Tap Open System Log to inspect details.' : 'System log clean across last 80 entries.',
+				status: errCnt > 0 ? 'warn' : 'ok',
+				log_shortcut: errCnt > 0
+			});
+
+			return { checks };
+		}
+	},
+
+	usb_storage: {
+		call: function() {
+			const mounts = [];
+			const p = popen('df -h 2>/dev/null', 'r');
+			const out = p ? p.read('all') : '';
+			if (p) p.close();
+			for (let line in slice(split(out, '\n'), 1)) {
+				const f = split(trim(line), /[ \t]+/);
+				if (length(f) >= 6 && (index(f[5], '/mnt/') == 0 || index(f[0], '/dev/sd') == 0 || index(f[0], '/dev/nvme') == 0)) {
+					push(mounts, { device: f[0], size: f[1], used: f[2], avail: f[3], pct: f[4], mount: f[5] });
+				}
+			}
+			const u = cursor();
+			const smbInstalled = access('/etc/init.d/samba4') || access('/etc/init.d/ksmbd');
+			const dlnaInstalled = access('/etc/init.d/minidlna');
+			let smbEnabled = false, smbPath = '/mnt/sda1';
+			u.foreach('samba4', 'sambashare', (s) => { smbEnabled = true; smbPath = s.path || smbPath; });
+			const dlnaEn = u.get('minidlna', 'config', 'enabled') == '1';
+			const dlnaRawDir = u.get('minidlna', 'config', 'media_dir');
+			const dlnaDir = type(dlnaRawDir) == 'array' ? (dlnaRawDir[0] || '/mnt/sda1') : (dlnaRawDir || '/mnt/sda1');
+			return {
+				mounts,
+				smb: { installed: smbInstalled, enabled: smbEnabled, path: smbPath },
+				dlna: { installed: dlnaInstalled, enabled: dlnaEn, path: dlnaDir }
+			};
+		}
+	},
+
+	storage_save: {
+		args: { kind: '', enabled: true, path: '/mnt/sda1' },
+		call: function(req) {
+			const path = replace(trim('' + (req.args?.path || '/mnt/sda1')), /[^a-zA-Z0-9/_.-]/g, '') || '/mnt/sda1';
+			const en = !!req.args?.enabled;
+			const u = cursor();
+			if (req.args?.kind == 'smb') {
+				if (!access('/etc/init.d/samba4'))
+					return { ok: false, error: 'samba4-server not installed' };
+				if (en) {
+					u.set('samba4', 'glasswrt_share', 'sambashare');
+					u.set('samba4', 'glasswrt_share', 'name', 'BlackBox-USB');
+					u.set('samba4', 'glasswrt_share', 'path', path);
+					u.set('samba4', 'glasswrt_share', 'read_only', 'no');
+					u.set('samba4', 'glasswrt_share', 'guest_ok', 'yes');
+				} else {
+					u.delete('samba4', 'glasswrt_share');
+				}
+				u.commit('samba4');
+				const p = popen(`/etc/init.d/samba4 ${en ? 'restart' : 'stop'} >/dev/null 2>&1 &`, 'r');
+				if (p) p.close();
+				return { ok: true };
+			}
+			if (req.args?.kind == 'dlna') {
+				if (!access('/etc/init.d/minidlna'))
+					return { ok: false, error: 'minidlna not installed' };
+				u.set('minidlna', 'config', 'enabled', en ? '1' : '0');
+				u.set('minidlna', 'config', 'media_dir', [path]);
+				u.commit('minidlna');
+				const p = popen(`/etc/init.d/minidlna ${en ? 'restart' : 'stop'} >/dev/null 2>&1 &`, 'r');
+				if (p) p.close();
+				return { ok: true };
+			}
+			return { ok: false, error: 'Unknown storage kind' };
+		}
+	},
+
+	admin_state: {
+		call: function() {
+			const u = cursor();
+			let hostname = 'OpenWrt', zonename = 'UTC';
+			u.foreach('system', 'system', (s) => {
+				hostname = s.hostname || hostname;
+				zonename = s.zonename || zonename;
+			});
+			const cronTxt = readfile('/etc/crontabs/root') ?? '';
+			const autoReboot = index(cronTxt, '/sbin/reboot') >= 0;
+
+			const snaps = [];
+			const ps = popen('mkdir -p /etc/glasswrt_snapshots && ls -lht /etc/glasswrt_snapshots/*.tar.gz 2>/dev/null', 'r');
+			const sout = ps ? ps.read('all') : '';
+			if (ps) ps.close();
+			for (let line in split(sout, '\n')) {
+				const f = split(trim(line), /[ \t]+/);
+				if (length(f) >= 9) {
+					const path = f[8];
+					const parts = split(path, '/');
+					push(snaps, { name: parts[length(parts) - 1], path, size: f[4], date: `${f[5]} ${f[6]} ${f[7]}` });
+				}
+			}
+
+			const pd = popen('df -k /overlay 2>/dev/null | tail -n 1', 'r');
+			const dfo = trim(pd ? pd.read('all') : '');
+			if (pd) pd.close();
+			const dff = split(dfo, /[ \t]+/);
+			const ovUsedKb = length(dff) >= 4 ? +dff[2] : 0;
+			const ovFreeKb = length(dff) >= 4 ? +dff[3] : 0;
+			const kernel = trim(readfile('/proc/sys/kernel/osrelease') ?? '');
+
+			return {
+				hostname,
+				zonename,
+				auto_reboot: autoReboot,
+				snapshots: snaps,
+				overlay_used_kb: ovUsedKb,
+				overlay_free_kb: ovFreeKb,
+				kernel
+			};
+		}
+	},
+
+	admin_save: {
+		args: { hostname: '', zonename: '', auto_reboot: false },
+		call: function(req) {
+			const host = replace(trim('' + (req.args?.hostname || '')), /[^a-zA-Z0-9_-]/g, '');
+			const zone = replace(trim('' + (req.args?.zonename || 'UTC')), /[^a-zA-Z0-9_/+.-]/g, '');
+			const u = cursor();
+			u.foreach('system', 'system', (s) => {
+				if (length(host)) u.set('system', s['.name'], 'hostname', host);
+				if (length(zone)) u.set('system', s['.name'], 'zonename', zone);
+			});
+			u.commit('system');
+			const rebootLine = req.args?.auto_reboot ? 'echo "0 4 * * 0 /sbin/reboot" >> /etc/crontabs/root;' : '';
+			const cmd = `sed -i '/\\/sbin\\/reboot/d' /etc/crontabs/root 2>/dev/null; ${rebootLine} /etc/init.d/system reload >/dev/null 2>&1; /etc/init.d/cron reload >/dev/null 2>&1`;
+			const p = popen(cmd, 'r');
+			if (p) p.close();
+			return { ok: true, hostname: host, zonename: zone, auto_reboot: !!req.args?.auto_reboot };
+		}
+	},
+
+	snapshot_action: {
+		args: { action: 'create', name: 'backup', path: '' },
+		call: function(req) {
+			const act = '' + (req.args?.action || '');
+			if (act == 'create') {
+				const clean = replace(trim('' + (req.args?.name || 'snapshot')), /[^a-zA-Z0-9_-]/g, '') || 'snapshot';
+				const file = `/etc/glasswrt_snapshots/${clean}-${time()}.tar.gz`;
+				const p = popen(`mkdir -p /etc/glasswrt_snapshots && sysupgrade -b '${file}' 2>&1`, 'r');
+				const out = p ? p.read('all') : '';
+				const rc = p ? p.close() : 1;
+				return { ok: rc == 0, file, output: trim(out) };
+			}
+			const path = '' + (req.args?.path || '');
+			if (index(path, '/etc/glasswrt_snapshots/') != 0 || !match(path, /^\/etc\/glasswrt_snapshots\/[a-zA-Z0-9._-]+\.tar\.gz$/))
+				return { ok: false, error: 'Invalid snapshot path' };
+			if (act == 'restore') {
+				const p = popen(`sysupgrade -r '${path}' 2>&1`, 'r');
+				const out = p ? p.read('all') : '';
+				const rc = p ? p.close() : 1;
+				return { ok: rc == 0, output: trim(out || 'Restored snapshot. Reloading services...') };
+			}
+			if (act == 'delete') {
+				const p = popen(`rm -f '${path}'`, 'r');
+				if (p) p.close();
+				return { ok: true };
+			}
+			return { ok: false, error: 'Unknown action' };
+		}
+	},
+
+	system_logs: {
+		args: { kernel: false },
+		call: function(req) {
+			const cmd = req.args?.kernel ? 'dmesg | tail -n 140' : 'logread -l 140 2>/dev/null';
+			const p = popen(cmd, 'r');
+			const out = p ? p.read('all') : '';
+			if (p) p.close();
+			const lines = [];
+			for (let l in split(out, '\n')) {
+				if (!length(trim(l))) continue;
+				const low = lc(l);
+				let sev = 'info';
+				if (match(low, /\berr\b|crit|alert|fail|panic/)) sev = 'err';
+				else if (match(low, /warn/)) sev = 'warn';
+				else if (match(low, /notice/)) sev = 'notice';
+				push(lines, { text: l, sev });
+			}
+			return { lines };
+		}
+	},
+
+	pkg_list: {
+		args: { query: '' },
+		call: function(req) {
+			const mgr = access('/usr/bin/apk') ? 'apk' : 'opkg';
+			const q = replace(trim('' + (req.args?.query || '')), /[^a-zA-Z0-9._+-]/g, '');
+			const items = [];
+			let cmd = '';
+			if (q == '__UPDATES__') {
+				cmd = (mgr == 'apk') ? 'apk version -l "<" 2>/dev/null | head -n 80' : 'opkg list-upgradable 2>/dev/null | head -n 80';
+			} else if (!length(q)) {
+				cmd = (mgr == 'apk') ? 'apk list --installed 2>/dev/null | head -n 150' : 'opkg list-installed 2>/dev/null | head -n 150';
+			} else {
+				cmd = (mgr == 'apk') ? `apk list '*${q}*' 2>/dev/null | head -n 80` : `opkg list '*${q}*' 2>/dev/null | head -n 80`;
+			}
+			const p = popen(cmd, 'r');
+			const out = p ? p.read('all') : '';
+			if (p) p.close();
+			for (let line in split(out, '\n')) {
+				const t = trim(line);
+				if (!length(t) || index(t, 'WARNING:') == 0) continue;
+				if (mgr == 'apk') {
+					const m = match(t, /^([a-zA-Z0-9_.+-]+)-([0-9][^ ]*)\s+(.*)$/);
+					if (m) {
+						push(items, {
+							name: m[1],
+							version: m[2],
+							installed: index(m[3], '[installed]') >= 0,
+							update: q == '__UPDATES__'
+						});
+					} else if (q == '__UPDATES__') {
+						const parts = split(t, /[ \t]+/);
+						if (length(parts) >= 1) push(items, { name: parts[0], version: join(' ', slice(parts, 1)), installed: true, update: true });
+					}
+				} else {
+					const parts = split(t, ' - ');
+					if (length(parts) >= 2) {
+						push(items, {
+							name: trim(parts[0]),
+							version: trim(parts[1]),
+							installed: !length(q) || q == '__UPDATES__',
+							update: q == '__UPDATES__'
+						});
+					}
+				}
+			}
+			return { mgr, items };
+		}
+	},
+
+	pkg_action: {
+		args: { action: 'update', name: '' },
+		call: function(req) {
+			const mgr = access('/usr/bin/apk') ? 'apk' : 'opkg';
+			const act = '' + (req.args?.action || '');
+			const pkg = replace(trim('' + (req.args?.name || '')), /[^a-zA-Z0-9._+-]/g, '');
+			let cmd = '';
+			if (act == 'update') cmd = (mgr == 'apk') ? 'apk update 2>&1' : 'opkg update 2>&1';
+			else if (act == 'install' && length(pkg)) cmd = (mgr == 'apk') ? `apk add '${pkg}' 2>&1` : `opkg install '${pkg}' 2>&1`;
+			else if (act == 'remove' && length(pkg)) cmd = (mgr == 'apk') ? `apk del '${pkg}' 2>&1` : `opkg remove '${pkg}' 2>&1`;
+			else return { ok: false, error: 'Invalid package action' };
+			const p = popen(cmd, 'r');
+			const out = p ? p.read('all') : '';
+			const rc = p ? p.close() : 1;
+			return { ok: rc == 0, output: trim(out) };
+		}
+	},
+
+	system_reboot: {
+		call: function() {
+			const p = popen('(sleep 1 && /sbin/reboot) >/dev/null 2>&1 &', 'r');
+			if (p) p.close();
+			return { ok: true, message: 'Router is rebooting now…' };
+		}
 	}
 };
 

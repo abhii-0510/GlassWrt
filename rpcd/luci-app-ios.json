@@ -1,6 +1,6 @@
 {
 	"luci-app-ios": {
-		"description": "Grant access to iOS Suite telemetry, AdGuard stats, nlbwmon, topology, speedtest, and Wi-Fi pass",
+		"description": "Grant access to GlassWrt telemetry, AdGuard stats, nlbwmon, topology, devices, VPN, QoS, Doctor, USB & admin suite",
 		"read": {
 			"ubus": {
 				"luci.ios": [
@@ -12,7 +12,14 @@
 					"wifi_passes",
 					"wifi_clients",
 					"hotspots_list",
-					"hotspot_scan"
+					"hotspot_scan",
+					"devices_list",
+					"net_extras",
+					"network_doctor",
+					"usb_storage",
+					"admin_state",
+					"system_logs",
+					"pkg_list"
 				],
 				"luci.dashboard": [ "history" ],
 				"luci": [ "getUnixtime", "getBuiltinEthernetPorts" ],
@@ -22,7 +29,7 @@
 				"network.device": [ "status" ],
 				"usteer": [ "local_info", "get_clients" ]
 			},
-			"uci": [ "wireless", "network", "system" ]
+			"uci": [ "wireless", "network", "system", "dhcp", "firewall", "sqm", "ddns", "upnpd", "mwan3", "samba4", "minidlna" ]
 		},
 		"write": {
 			"ubus": {
@@ -34,10 +41,29 @@
 					"hotspot_remove",
 					"quick_action",
 					"usage_checkpoint",
-					"set_usage_config"
+					"set_usage_config",
+					"device_reserve",
+					"device_block",
+					"device_wake",
+					"schedule_save",
+					"mesh_save",
+					"vpn_action",
+					"sqm_save",
+					"ddns_save",
+					"dualwan_save",
+					"upnp_save",
+					"ipv6_save",
+					"protection_save",
+					"dmz_save",
+					"port_forward_save",
+					"storage_save",
+					"snapshot_action",
+					"admin_save",
+					"pkg_action",
+					"system_reboot"
 				]
 			},
-			"uci": [ "wireless" ]
+			"uci": [ "wireless", "network", "system", "dhcp", "firewall", "sqm", "ddns", "upnpd", "mwan3", "samba4", "minidlna" ]
 		}
 	}
 }

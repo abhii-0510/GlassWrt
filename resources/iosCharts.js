@@ -307,6 +307,63 @@ function buildRing(pct, opts = {}) {
 	return wrap;
 }
 
+function helpTip(title, explanation) {
+	const btn = E('button', {
+		type: 'button',
+		class: 'ios-help-btn',
+		title: title,
+		'aria-label': 'Help: ' + title
+	}, ['?']);
+	btn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		if (window.L && L.ui) {
+			L.ui.showModal(title, [
+				E('p', { style: 'font-size:14px;line-height:1.55;color:var(--ios-text-2);margin:0 0 16px' }, [explanation]),
+				E('div', { class: 'right' }, [
+					E('button', { class: 'btn primary', click: () => L.ui.hideModal() }, ['Got it'])
+				])
+			]);
+		}
+	});
+	return btn;
+}
+
+function advancedDetails(summary, lines) {
+	const det = E('details', { class: 'ios-adv-details' }, [
+		E('summary', {}, [summary || 'Advanced technical details']),
+		E('div', { class: 'ios-adv-body' },
+			(Array.isArray(lines) ? lines : [lines]).map((t) => E('div', { style: 'margin-top:4px' }, [t]))
+		)
+	]);
+	return det;
+}
+
+function toast(msg, kind = 'ok') {
+	let root = document.getElementById('ios-toast-host');
+	if (!root) {
+		root = E('div', { id: 'ios-toast-host', class: 'ios-toast-host' });
+		document.body.appendChild(root);
+	}
+	const item = E('div', { class: `ios-toast is-${kind}` }, [msg]);
+	root.appendChild(item);
+	requestAnimationFrame(() => item.classList.add('in'));
+	setTimeout(() => {
+		item.classList.remove('in');
+		setTimeout(() => item.remove(), 260);
+	}, 2800);
+}
+
+function iosSwitch(checked, onChange, disabled = false) {
+	const inp = E('input', { type: 'checkbox', ...(checked ? { checked: 'checked' } : {}), ...(disabled ? { disabled: 'disabled' } : {}) });
+	const lbl = E('label', { class: 'ios-switch' }, [
+		inp,
+		E('span', { class: 'ios-switch-slider' })
+	]);
+	inp.addEventListener('change', () => onChange && onChange(inp.checked, inp));
+	return lbl;
+}
+
 return baseclass.extend({
 	fmtBytes,
 	fmtMbps,
@@ -314,5 +371,9 @@ return baseclass.extend({
 	buildSparkline,
 	buildBarChart,
 	buildMultiLine,
-	buildRing
+	buildRing,
+	helpTip,
+	advancedDetails,
+	toast,
+	iosSwitch
 });

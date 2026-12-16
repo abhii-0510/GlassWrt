@@ -427,10 +427,54 @@ return view.extend({
 			}).catch(() => { inflight = false; });
 		}, 1500);
 
+		// Usage History Card (UnTangled Today / Month & Daily Breakdown)
+		const histCard = E('div', { class: 'ios-card' });
+		const mData = tel?.monthly || {};
+		const wanRx = mData.rx_bytes ?? (netMap[this.selectedIface]?.rx_bytes || 0);
+		const wanTx = mData.tx_bytes ?? (netMap[this.selectedIface]?.tx_bytes || 0);
+		const histRows = (nlbw?.data || []).slice();
+		const colFam = (nlbw?.columns || []).indexOf('family');
+		const colRx = (nlbw?.columns || []).indexOf('rx_bytes');
+		const colTx = (nlbw?.columns || []).indexOf('tx_bytes');
+		let ipv4Tot = 0, ipv6Tot = 0;
+		histRows.forEach((r) => {
+			const b = (Number(r[colRx]) || 0) + (Number(r[colTx]) || 0);
+			if (r[colFam] === 6 || r[colFam] === 'ipv6') ipv6Tot += b;
+			else ipv4Tot += b;
+		});
+		const maxBar = Math.max(1, wanRx, wanTx, ipv4Tot + ipv6Tot);
+		const mkMeter = (lbl, bytes, col) => E('div', { style: 'margin-bottom:10px' }, [
+			E('div', { style: 'display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px' }, [
+				E('span', { style: 'font-weight:600' }, [lbl]),
+				E('strong', { style: 'font-variant-numeric:tabular-nums' }, [charts.fmtBytes(bytes)])
+			]),
+			E('div', { class: 'ios-progress-track' }, [
+				E('div', { class: 'ios-progress-fill', style: `width:${Math.min(100, Math.round((bytes / maxBar) * 100))}%;background:${col}` })
+			])
+		]);
+		histCard.appendChild(E('div', { class: 'ios-card-header' }, [
+			E('div', {}, [
+				E('div', { class: 'ios-card-title', style: 'margin:0' }, [`Usage History (${mData.period || 'Billing Cycle'})`]),
+				E('div', { class: 'ios-list-sub' }, [`Persistent across reboots · Auto-resets on Day ${mData.reset_day || 1} each month`])
+			]),
+			E('span', { class: 'badge info' }, [`${charts.fmtBytes(wanRx + wanTx)} Total`])
+		]));
+		histCard.appendChild(E('div', { class: 'ios-grid-2' }, [
+			E('div', {}, [
+				mkMeter('Downloaded (↓ RX)', wanRx, 'var(--ios-blue)'),
+				mkMeter('Uploaded (↑ TX)', wanTx, 'var(--ios-purple)')
+			]),
+			E('div', {}, [
+				mkMeter('IPv4 Tracked (nlbwmon)', ipv4Tot, 'var(--ios-green)'),
+				mkMeter('IPv6 Tracked (nlbwmon)', ipv6Tot, 'var(--ios-cyan)')
+			])
+		]));
+
 		root.appendChild(head);
 		root.appendChild(kpiRow);
 		root.appendChild(chartsRow);
 		root.appendChild(E('div', { class: 'ios-grid-2' }, [protoCard, talkersCard]));
+		root.appendChild(histCard);
 
 		return root;
 	},

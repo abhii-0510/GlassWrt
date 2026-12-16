@@ -555,8 +555,24 @@ return view.extend({
 			])
 		]);
 
+		const suiteBar = E('div', { class: 'ios-suite-strip' }, [
+			['Devices & Block', 'Fixed IP, Pause & WoL', L.url('admin/ios/topology') + '#devices', 'var(--ios-blue)'],
+			['Parental Rules', 'Bedtime Schedules', L.url('admin/ios/topology') + '#schedules', 'var(--ios-orange)'],
+			['VPN & Tailscale', 'WireGuard & Mesh', L.url('admin/ios/untangled') + '#vpn', 'var(--ios-green)'],
+			['QoS Smart Queue', 'CAKE Bufferbloat', L.url('admin/ios/untangled') + '#sqm', 'var(--ios-purple)'],
+			['Network Doctor', 'Health Diagnostics', L.url('admin/ios/doctor') + '#doctor', 'var(--ios-cyan)'],
+			['USB & Snapshots', 'SMB, DLNA & Backups', L.url('admin/ios/doctor') + '#admin', 'var(--ios-indigo)']
+		].map(([title, sub, href, col]) => E('a', { href, class: 'ios-suite-tile' }, [
+			E('span', { class: 'ios-suite-dot', style: `background:${col}` }),
+			E('div', { style: 'min-width:0' }, [
+				E('div', { class: 'ios-suite-t' }, [title]),
+				E('div', { class: 'ios-suite-s' }, [sub])
+			])
+		])));
+
 		root.appendChild(head);
 		root.appendChild(quickActions);
+		root.appendChild(suiteBar);
 		root.appendChild(E('div', { class: 'ios-grid-top' }, [heroCard, respCard, reqCard]));
 		root.appendChild(E('div', { class: 'ios-grid-2' }, [uplinkCard, healthCard]));
 		root.appendChild(hotspotsCard);

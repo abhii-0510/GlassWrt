@@ -1,7 +1,7 @@
 {
 	"admin/ios": {
 		"title": "Dashboard",
-		"order": 1,
+		"order": 0,
 		"action": {
 			"type": "firstchild"
 		},
@@ -47,6 +47,22 @@
 		"action": {
 			"type": "view",
 			"path": "ios/speedtest"
+		}
+	},
+	"admin/ios/untangled": {
+		"title": "VPN, QoS & Hub",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "ios/untangled"
+		}
+	},
+	"admin/ios/doctor": {
+		"title": "Doctor & System",
+		"order": 70,
+		"action": {
+			"type": "view",
+			"path": "ios/doctor"
 		}
 	}
 }

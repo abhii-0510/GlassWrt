@@ -1,4 +1,10 @@
 {
+	"admin/dashboard": {
+		"action": {
+			"type": "alias",
+			"path": "admin/ios/overview"
+		}
+	},
 	"admin/ios": {
 		"title": "Dashboard",
 		"order": 0,

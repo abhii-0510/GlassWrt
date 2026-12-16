@@ -47,7 +47,7 @@ wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.s
 
 ## Features
 
-- **Apple iOS OLED Dark, Light & Auto Modes**: Smooth GPU-composited card animations, frosted-glass sticky navigation, hover-to-open desktop dropdowns, responsive mobile drawer, iOS green toggles, **Search (`⌘K` / `Ctrl+K`) Command Palette**, inline `?` help tooltips, and PWA manifest (`app.webmanifest`).
+- **Apple iOS OLED Dark, Light & Auto Modes**: Smooth GPU-composited card animations, frosted-glass sticky navigation, hover-to-open desktop dropdowns, responsive mobile drawer, floating bottom iOS pill Quick Navigation Dock, iOS green toggles, inline `?` help tooltips, and PWA manifest (`app.webmanifest`).
 - **Live Header Throughput Pill**: Real-time universal WAN `↓ / ↑` speed badge right in the header bar across every LuCI page (reusing active page telemetry to minimize RPC load).
 - **Dashboard (`admin/ios/overview`)**:
   - One-tap **Quick Actions**: `Restart Wi-Fi`, `Reconnect Uplink`, `Flush DNS`, and `Run Speed Test`.

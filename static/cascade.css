@@ -309,7 +309,7 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 
 #indicators > span,
 #indicators > a:not(.ios-hdr-speed),
-#indicators > button:not(.ios-hdr-search) {
+#indicators > button {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -331,7 +331,7 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
 
 #indicators > span::before,
 #indicators > a:not(.ios-hdr-speed)::before,
-#indicators > button:not(.ios-hdr-search)::before {
+#indicators > button::before {
   content: "" !important;
   display: block !important;
   width: 17px;
@@ -343,7 +343,7 @@ ul.nav#topmenu .dropdown-menu li.active a:hover {
   transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.16s ease;
 }
 
-#indicators > button:not(.ios-hdr-search):hover::before {
+#indicators > button:hover::before {
   transform: rotate(90deg);
   opacity: 1;
 }

@@ -60,16 +60,17 @@
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<meta name="apple-mobile-web-app-title" content="{{ hostname }}">
 		{% if (blank_page): %}
-		<link rel="stylesheet" href="{{ media }}/login.css?v=5.0.0">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=5.1.0">
 		{% else %}
-		<link rel="stylesheet" href="{{ media }}/base.css?v=5.0.0">
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=5.0.0">
-		<link rel="stylesheet" href="{{ media }}/ios-addons.css?v=5.0.0">
+		<link rel="stylesheet" href="{{ media }}/base.css?v=5.1.0">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=5.1.0">
+		<link rel="stylesheet" href="{{ media }}/ios-addons.css?v=5.1.0">
 		{% endif %}
-		<link rel="manifest" href="{{ media }}/images/app.webmanifest?v=5.0.0">
-		<link rel="icon" href="{{ media }}/images/logo.svg" sizes="any" type="image/svg+xml">
-		<link rel="icon" href="{{ media }}/images/favicon.ico" sizes="32x32">
-		<link rel="apple-touch-icon" href="{{ media }}/images/apple-touch-icon.png">
+		<link rel="manifest" href="{{ media }}/images/app.webmanifest?v=5.1.0">
+		<link rel="icon" href="{{ media }}/images/apple-touch-icon.png?v=5.1.0" sizes="180x180" type="image/png">
+		<link rel="icon" href="{{ media }}/images/favicon.ico?v=5.1.0" sizes="32x32">
+		<link rel="icon" href="{{ media }}/images/logo.svg?v=5.1.0" sizes="any" type="image/svg+xml">
+		<link rel="apple-touch-icon" href="{{ media }}/images/apple-touch-icon.png?v=5.1.0">
 		{% if (dispatched?.css): %}
 		<link rel="stylesheet" href="{{ resource }}/{{ dispatched.css }}">
 		{% endif %}
@@ -95,13 +96,7 @@
 						</svg>
 					</button>
 					<a class="brand" href="{{ dispatcher.build_url('admin/ios/overview') }}">
-						<span class="ios-brand-wifi" aria-hidden="true">
-							<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-								<path d="M5 12.55a11 11 0 0 1 14.08 0"/>
-								<path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
-								<circle cx="12" cy="19.5" r="1" fill="currentColor"/>
-							</svg>
-						</span>
+						<img src="{{ media }}/images/apple-touch-icon.png?v=5.1.0" alt="" style="width:24px;height:24px;border-radius:7px;flex-shrink:0;display:block">
 						<span>{{ hostname }}</span>
 					</a>
 				</div>

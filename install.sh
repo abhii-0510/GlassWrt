@@ -63,6 +63,7 @@ cp -f "$SRC_DIR"/resources/view/ios/*.js /www/luci-static/resources/view/ios/
 
 cp -f "$SRC_DIR"/static/*.css /www/luci-static/ios/
 cp -f "$SRC_DIR"/static/images/* /www/luci-static/ios/images/
+cp -f "$SRC_DIR"/static/images/favicon.ico /www/favicon.ico 2>/dev/null || true
 cp -f "$SRC_DIR"/static/icons/* /www/luci-static/resources/icons/
 
 if command -v ucode >/dev/null 2>&1; then

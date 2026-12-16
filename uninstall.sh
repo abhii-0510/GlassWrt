@@ -1,9 +1,10 @@
 #!/bin/sh
 set -e
 
-echo "Uninstalling GlassWrt & restoring LuCI Bootstrap theme..."
+echo "Uninstalling Vanta & restoring LuCI Bootstrap theme..."
 
 if command -v uci >/dev/null 2>&1; then
+	uci delete luci.themes.Vanta 2>/dev/null || true
 	uci delete luci.themes.iOS 2>/dev/null || true
 	uci set luci.main.mediaurlbase='/luci-static/bootstrap'
 	uci commit luci

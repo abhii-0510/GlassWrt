@@ -1,7 +1,7 @@
 {
-  "name": "GlassWrt",
-  "short_name": "GlassWrt",
-  "description": "GlassWrt iOS Router Dashboard",
+  "name": "Vanta",
+  "short_name": "Vanta",
+  "description": "Vanta OLED Router UI & Telemetry Suite",
   "start_url": "/cgi-bin/luci/",
   "scope": "/",
   "display": "standalone",

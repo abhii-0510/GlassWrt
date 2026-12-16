@@ -1,6 +1,6 @@
-# GlassWrt (`luci-theme-glasswrt`)
+# Vanta (`luci-theme-vanta`)
 
-> A sleek, Apple iOS-inspired OLED Dark & Light frosted-glass theme and real-time analytics suite for **OpenWrt LuCI (`ucode`)**.
+> A sleek, true-OLED `#000000` & Apple-inspired router UI, networking hub, and real-time analytics suite for **OpenWrt LuCI (`ucode`)**.
 
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-23.05%20%7C%2024.10%20%7C%2025.x-00B5E2?style=flat-square&logo=openwrt&logoColor=white)
 ![LuCI](https://img.shields.io/badge/LuCI-ucode-0A84FF?style=flat-square)
@@ -29,19 +29,19 @@ wget -qO- https://raw.githubusercontent.com/abhii-0510/GlassWrt/main/uninstall.s
 ## Screenshots
 
 ### Dashboard & AdGuard Control
-![GlassWrt Dashboard](docs/screenshots/dashboard.png)
+![Vanta Dashboard](docs/screenshots/dashboard.png)
 
 ### Live Traffic, Throughput & Per-Device Usage
-![GlassWrt Graphs and Stats](docs/screenshots/graphs.png)
+![Vanta Graphs and Stats](docs/screenshots/graphs.png)
 
 ### Interactive Network Topology
-![GlassWrt Network Topology](docs/screenshots/topology.png)
+![Vanta Network Topology](docs/screenshots/topology.png)
 
 ### Built-In Speed Test & Latency Probes
-![GlassWrt Speed Test](docs/screenshots/speedtest.png)
+![Vanta Speed Test](docs/screenshots/speedtest.png)
 
 ### Centered Frosted Login Card
-![GlassWrt Login](docs/screenshots/login.png)
+![Vanta Login](docs/screenshots/login.png)
 
 ---
 

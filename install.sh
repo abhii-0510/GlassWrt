@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-REPO_TAR_URL="${GLASSWRT_TAR_URL:-https://codeload.github.com/abhii-0510/GlassWrt/tar.gz/refs/heads/main}"
+REPO_TAR_URL="${VANTA_TAR_URL:-https://codeload.github.com/abhii-0510/GlassWrt/tar.gz/refs/heads/main}"
 TMP_DIR=""
 SCRIPT_DIR=""
 
@@ -12,11 +12,11 @@ fi
 if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/menu.d/luci-app-ios.json" ]; then
 	SRC_DIR="$SCRIPT_DIR"
 else
-	TMP_DIR="/tmp/glasswrt-install.$$"
-	TAR_FILE="$TMP_DIR/glasswrt.tar.gz"
+	TMP_DIR="/tmp/vanta-install.$$"
+	TAR_FILE="$TMP_DIR/vanta.tar.gz"
 	trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 	mkdir -p "$TMP_DIR"
-	echo "Downloading GlassWrt from GitHub..."
+	echo "Downloading Vanta from GitHub..."
 	if command -v uclient-fetch >/dev/null 2>&1; then
 		uclient-fetch -qO "$TAR_FILE" "$REPO_TAR_URL"
 	elif command -v wget >/dev/null 2>&1; then
@@ -24,18 +24,18 @@ else
 	elif command -v curl >/dev/null 2>&1; then
 		curl -fsSL "$REPO_TAR_URL" -o "$TAR_FILE"
 	else
-		echo "Error: need uclient-fetch, wget, or curl to download GlassWrt." >&2
+		echo "Error: need uclient-fetch, wget, or curl to download Vanta." >&2
 		exit 1
 	fi
 	gzip -dc "$TAR_FILE" | tar -xf - -C "$TMP_DIR"
 	SRC_DIR="$(find "$TMP_DIR" -maxdepth 2 -name 'install.sh' -exec dirname {} \; | head -n 1)"
 	if [ -z "$SRC_DIR" ] || [ ! -f "$SRC_DIR/menu.d/luci-app-ios.json" ]; then
-		echo "Error: failed to extract GlassWrt archive." >&2
+		echo "Error: failed to extract Vanta archive." >&2
 		exit 1
 	fi
 fi
 
-echo "Installing GlassWrt (luci-theme-glasswrt) for OpenWrt LuCI..."
+echo "Installing Vanta (luci-theme-vanta) for OpenWrt LuCI..."
 
 mkdir -p \
 	/usr/share/luci/menu.d \
@@ -81,9 +81,10 @@ elif command -v opkg >/dev/null 2>&1; then
 	fi
 fi
 
-# Register and activate theme in LuCI
+# Register and activate Vanta theme in LuCI
 if command -v uci >/dev/null 2>&1; then
-	uci set luci.themes.iOS='/luci-static/ios'
+	uci -q delete luci.themes.iOS || true
+	uci set luci.themes.Vanta='/luci-static/ios'
 	uci set luci.main.mediaurlbase='/luci-static/ios'
 	uci commit luci
 

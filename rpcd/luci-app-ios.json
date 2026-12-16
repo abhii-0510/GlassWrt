@@ -1,6 +1,6 @@
 {
 	"luci-app-ios": {
-		"description": "Grant access to GlassWrt telemetry, AdGuard stats, nlbwmon, topology, devices, VPN, QoS, Doctor, USB & admin suite",
+		"description": "Grant access to Vanta telemetry, AdGuard stats, nlbwmon, topology, devices, VPN, QoS, Doctor, USB & admin suite",
 		"read": {
 			"ubus": {
 				"luci.ios": [

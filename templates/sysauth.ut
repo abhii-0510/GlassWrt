@@ -1,5 +1,5 @@
 {#
- luci-theme-ios login template
+ Vanta (luci-theme-vanta) login template
 -#}
 
 {%
@@ -63,7 +63,7 @@ const hostLabel = striptags(boardinfo?.hostname ?? 'BlackBox');
 		<button type="submit" class="ios-login-submit">{{ _('Sign In') }}</button>
 
 		<div class="ios-login-foot">
-			<span>{{ _('Dashboard') }} · {{ hostLabel }}</span>
+			<span>{{ hostLabel }} · Vanta</span>
 		</div>
 	</form>
 </div>

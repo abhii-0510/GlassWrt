@@ -1,5 +1,5 @@
 {#
- luci-theme-ios footer template
+ Vanta (luci-theme-vanta) footer template
 -#}
 
 		{% if (!blank_page): %}
@@ -7,7 +7,7 @@
 		<footer class="ios-footer">
 			<div class="ios-footer-inner">
 				<span class="ios-footer-meta">
-					Powered by
+					<strong>Vanta</strong> · Powered by
 					<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
 						{{ version.luciname }} ({{ version.luciversion }})</a>
 					/

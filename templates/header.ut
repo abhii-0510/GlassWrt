@@ -1,6 +1,6 @@
 {#
- luci-theme-ios:
- Apple iOS / OLED Dark & Light theme for OpenWrt LuCI
+ Vanta (luci-theme-vanta):
+ OLED Dark & Light iOS-style theme & router suite for OpenWrt LuCI
  Derived from luci-theme-bootstrap UT template (Apache-2.0)
 -#}
 

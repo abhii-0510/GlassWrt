@@ -106,7 +106,7 @@ return view.extend({
 			type: 'button',
 			class: 'ios-mini-btn',
 			style: 'font-size:11px;padding:2px 8px'
-		}, [`Day ${tel?.monthly?.reset_day || 1} ✎`]);
+		}, ['Schedule ✎']);
 
 		let latestMonthly = tel?.monthly || { period: '', reset_day: 1, rx_bytes: 0, tx_bytes: 0, total_bytes: 0 };
 		resetDayBtn.addEventListener('click', () => {
@@ -130,7 +130,6 @@ return view.extend({
 							callSetUsageConfig(d, true).then((r) => {
 								if (r?.monthly) {
 									latestMonthly = r.monthly;
-									resetDayBtn.textContent = `Day ${r.monthly.reset_day} ✎`;
 									totalDataKpi.textContent = charts.fmtBytes(0);
 									totalDataSub.textContent = `${this.selectedIface} (${r.monthly.period}): ↓ 0 B · ↑ 0 B`;
 								}
@@ -148,7 +147,6 @@ return view.extend({
 								callSetUsageConfig(d, false).then((r) => {
 									if (r?.monthly) {
 										latestMonthly = r.monthly;
-										resetDayBtn.textContent = `Day ${r.monthly.reset_day} ✎`;
 									}
 									ui.hideModal();
 								});
@@ -358,7 +356,6 @@ return view.extend({
 
 			if (latestTel?.monthly) {
 				latestMonthly = latestTel.monthly;
-				resetDayBtn.textContent = `Day ${latestMonthly.reset_day || 1} ✎`;
 			}
 			const wanIfaceName = latestTel?.default_wan_iface || tel?.default_wan_iface;
 			if (this.selectedIface === wanIfaceName && latestTel?.monthly) {
@@ -455,7 +452,7 @@ return view.extend({
 		histCard.appendChild(E('div', { class: 'ios-card-header' }, [
 			E('div', {}, [
 				E('div', { class: 'ios-card-title', style: 'margin:0' }, [`Usage History (${mData.period || 'Billing Cycle'})`]),
-				E('div', { class: 'ios-list-sub' }, [`Persistent across reboots · Auto-resets on Day ${mData.reset_day || 1} each month`])
+				E('div', { class: 'ios-list-sub' }, ['Persistent across reboots · Monthly data tracking'])
 			]),
 			E('span', { class: 'badge info' }, [`${charts.fmtBytes(wanRx + wanTx)} Total`])
 		]));

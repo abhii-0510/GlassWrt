@@ -76,7 +76,7 @@ return view.extend({
 		const totalDataBytes = tel?.monthly?.total_bytes ?? ((Number(wanDevStats.rx_bytes) || 0) + (Number(wanDevStats.tx_bytes) || 0));
 		const headSub = E('div', { class: 'ios-page-sub', style: 'margin-top:3px' }, [
 			'Uptime ', charts.fmtUptime(tel?.uptime || 0),
-			' · Month Data ', charts.fmtBytes(totalDataBytes), ` (resets day ${tel?.monthly?.reset_day || 1})`
+			' · Month Data ', charts.fmtBytes(totalDataBytes)
 		]);
 
 		const head = E('div', { class: 'ios-card', style: 'padding:14px 18px' }, [
@@ -611,7 +611,7 @@ return view.extend({
 				connSpan.textContent = `${ct.count || 0} / ${ct.max || 0}`;
 
 				if (nextTel?.monthly) {
-					headSub.textContent = `Uptime ${charts.fmtUptime(nextTel.uptime || 0)} · Month Data ${charts.fmtBytes(nextTel.monthly.total_bytes || 0)} (resets day ${nextTel.monthly.reset_day || 1})`;
+					headSub.textContent = `Uptime ${charts.fmtUptime(nextTel.uptime || 0)} · Month Data ${charts.fmtBytes(nextTel.monthly.total_bytes || 0)}`;
 				}
 
 				const msRaw = nextPing?.results?.[0]?.avg_ms;

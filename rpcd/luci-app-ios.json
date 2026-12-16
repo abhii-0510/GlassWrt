@@ -5,6 +5,7 @@
 			"ubus": {
 				"luci.ios": [
 					"telemetry",
+					"telemetry_history",
 					"adguard_stats",
 					"nlbw_stats",
 					"ping_probe",
@@ -21,7 +22,6 @@
 					"system_logs",
 					"pkg_list"
 				],
-				"luci.dashboard": [ "history" ],
 				"luci": [ "getUnixtime", "getBuiltinEthernetPorts" ],
 				"luci-rpc": [ "getDHCPLeases" ],
 				"system": [ "board", "info" ],

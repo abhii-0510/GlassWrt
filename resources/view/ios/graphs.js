@@ -5,7 +5,7 @@
 'require ui';
 'require iosCharts as charts';
 
-const callHistory = rpc.declare({ object: 'luci.dashboard', method: 'history', params: ['since', 'id'], expect: {} });
+const callHistory = rpc.declare({ object: 'luci.ios', method: 'telemetry_history', expect: {} });
 const callTelemetry = rpc.declare({ object: 'luci.ios', method: 'telemetry', expect: {} });
 const callNlbw = rpc.declare({ object: 'luci.ios', method: 'nlbw_stats', expect: {} });
 const callSetUsageConfig = rpc.declare({ object: 'luci.ios', method: 'set_usage_config', params: ['reset_day', 'reset_now'], expect: {} });
@@ -58,7 +58,7 @@ return view.extend({
 
 	load() {
 		return Promise.all([
-			callHistory(0, ''),
+			L.resolveDefault(callHistory(), { samples: [] }),
 			callTelemetry(),
 			callNlbw(),
 			network.getHostHints(),

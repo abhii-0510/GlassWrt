@@ -4,6 +4,9 @@
 'require ui';
 
 const callHeaderTelemetry = rpc.declare({ object: 'luci.ios', method: 'telemetry', expect: {} });
+const callPaletteDevices = rpc.declare({ object: 'luci.ios', method: 'devices_list', expect: {} });
+const callHdrQuick = rpc.declare({ object: 'luci.ios', method: 'quick_action', params: ['action'], expect: {} });
+const callHdrReboot = rpc.declare({ object: 'luci.ios', method: 'system_reboot', expect: {} });
 
 function fmtHdrRate(bps) {
 	const m = (bps * 8) / 1e6;
@@ -28,6 +31,26 @@ return baseclass.extend({
 	mountHeaderTools() {
 		const box = document.getElementById('indicators');
 		if (!box) return;
+
+		if (!box.querySelector('.ios-hdr-search')) {
+			const searchBtn = E('button', {
+				type: 'button',
+				class: 'ios-hdr-search',
+				title: _('Quick Search (Ctrl+K / ⌘K)')
+			}, ['Search']);
+			searchBtn.addEventListener('click', () => this.openCommandPalette());
+			box.prepend(searchBtn);
+		}
+
+		if (!this._cmdKeyBound) {
+			this._cmdKeyBound = true;
+			document.addEventListener('keydown', (ev) => {
+				if ((ev.metaKey || ev.ctrlKey) && (ev.key || '').toLowerCase() === 'k') {
+					ev.preventDefault();
+					this.openCommandPalette();
+				}
+			});
+		}
 
 		if (!box.querySelector('.ios-hdr-speed')) {
 			const pill = E('a', {
@@ -402,5 +425,144 @@ return baseclass.extend({
 
 		if (ul && ul.children.length > 1)
 			ul.style.display = '';
+	},
+
+	openRebootConfirm() {
+		ui.showModal(_('Reboot router?'), [
+			E('p', { style: 'font-size:14px;line-height:1.5;color:var(--ios-text-2);margin:0 0 16px' }, [
+				'Your Wi-Fi and Internet connection will briefly drop for about 60 seconds while the router restarts.'
+			]),
+			E('div', { style: 'display:flex;justify-content:flex-end;gap:10px' }, [
+				E('button', { class: 'btn', click: ui.hideModal }, [_('Cancel')]),
+				E('button', {
+					class: 'btn cbi-button-negative',
+					style: 'background:var(--ios-red);color:#fff;border:none',
+					click: () => {
+						ui.hideModal();
+						callHdrReboot().then(() => {
+							ui.addNotification(null, E('p', _('Router is rebooting now…')));
+						}).catch(() => {});
+					}
+				}, [_('Reboot now')])
+			])
+		]);
+	},
+
+	openCommandPalette() {
+		const existing = document.getElementById('ios-cmdk-overlay');
+		if (existing) { existing.remove(); return; }
+
+		const entries = [
+			{ cat: 'Page', label: 'Overview · AdGuard & Hotspots', sub: 'Dashboard main view', href: L.url('admin/ios/overview') },
+			{ cat: 'Page', label: 'Graphs, Traffic Monitor & Usage History', sub: 'Live Mbps, Daily & Monthly charts', href: L.url('admin/ios/graphs') },
+			{ cat: 'Page', label: 'Network Topology Map', sub: 'WAN → Router → Client tree', href: L.url('admin/ios/topology') + '#map' },
+			{ cat: 'Page', label: 'Devices · Fixed IP, Pause & Wake on LAN', sub: 'Block internet, reserve DHCP, WoL', href: L.url('admin/ios/topology') + '#devices' },
+			{ cat: 'Page', label: 'Parental Controls & Schedules', sub: 'Weekday & bedtime firewall rules', href: L.url('admin/ios/topology') + '#schedules' },
+			{ cat: 'Page', label: 'Mesh Wi-Fi (802.11r / k / v)', sub: 'Seamless roaming & AP guide', href: L.url('admin/ios/topology') + '#mesh' },
+			{ cat: 'Page', label: 'Guest Pass & Wi-Fi QR Timers', sub: 'Guest SSIDs, isolation & QR', href: L.url('admin/ios/guestpass') },
+			{ cat: 'Page', label: 'Speed Test & Latency Probes', sub: 'Cloudflare IPv4/IPv6 benchmark', href: L.url('admin/ios/speedtest') },
+			{ cat: 'Page', label: 'VPN · Tailscale, WireGuard & OpenVPN', sub: 'Tunnels, peers & QR config', href: L.url('admin/ios/untangled') + '#vpn' },
+			{ cat: 'Page', label: 'QoS Smart Queue (CAKE / SQM)', sub: 'Bufferbloat limiter', href: L.url('admin/ios/untangled') + '#sqm' },
+			{ cat: 'Page', label: 'Dynamic DNS (DDNS) & UPnP', sub: 'Hostnames & automatic port mapping', href: L.url('admin/ios/untangled') + '#ddns' },
+			{ cat: 'Page', label: 'Dual WAN (Failover) & IPv6', sub: 'Uplink metrics & IPv6 DNS', href: L.url('admin/ios/untangled') + '#wan' },
+			{ cat: 'Page', label: 'Protection, DMZ & Port Forwarding', sub: 'Safe Browsing, DMZ & NAT rules', href: L.url('admin/ios/untangled') + '#protect' },
+			{ cat: 'Page', label: 'Wireless & Radios', sub: 'Channels, width & passwords', href: L.url('admin/network/wireless') },
+			{ cat: 'Page', label: 'Network Doctor', sub: 'One-tap health diagnostics', href: L.url('admin/ios/doctor') + '#doctor' },
+			{ cat: 'Page', label: 'USB Storage · Samba & DLNA', sub: 'Mounted drives & media share', href: L.url('admin/ios/doctor') + '#usb' },
+			{ cat: 'Page', label: 'Admin & Config Snapshots', sub: 'Hostname, timezone & restore points', href: L.url('admin/ios/doctor') + '#admin' },
+			{ cat: 'Page', label: 'System & Kernel Logs', sub: 'Filtered syslog & dmesg viewer', href: L.url('admin/ios/doctor') + '#logs' },
+			{ cat: 'Page', label: 'Software Packages & Firmware', sub: 'APK/OPKG packages & flash info', href: L.url('admin/ios/doctor') + '#software' },
+			{ cat: 'Action', label: 'Toggle Dark / Light Theme', sub: 'Switch OLED Dark / Light mode', act: () => {
+				const cur = document.documentElement.getAttribute('data-darkmode') === 'true';
+				if (window.__iosSetTheme) window.__iosSetTheme(cur ? 'light' : 'dark');
+			} },
+			{ cat: 'Action', label: 'Restart Wi-Fi Radios', sub: 'Reload wireless interfaces', act: () => callHdrQuick('restart_wifi') },
+			{ cat: 'Action', label: 'Flush DNS Cache', sub: 'Reload dnsmasq cache', act: () => callHdrQuick('flush_dns') },
+			{ cat: 'Action', label: 'Reboot Router', sub: 'Safe restart with confirmation', act: () => this.openRebootConfirm() }
+		];
+
+		if (Array.isArray(this._cachedDevs)) {
+			this._cachedDevs.forEach((d) => entries.push(d));
+		}
+
+		const input = E('input', {
+			type: 'search',
+			class: 'ios-cmdk-input',
+			placeholder: 'Search pages, devices, or actions…'
+		});
+		const listEl = E('div', { class: 'ios-cmdk-list' });
+		let filtered = entries.slice();
+		let selIdx = 0;
+
+		const runSelected = (item) => {
+			if (!item) return;
+			overlay.remove();
+			if (item.act) item.act();
+			else if (item.href) window.location.href = item.href;
+		};
+
+		const renderList = () => {
+			const q = (input.value || '').trim().toLowerCase();
+			filtered = !q ? entries.slice(0, 12) : entries.filter((e) =>
+				e.label.toLowerCase().includes(q) || (e.sub || '').toLowerCase().includes(q)
+			).slice(0, 12);
+			if (selIdx >= filtered.length) selIdx = 0;
+			const frag = document.createDocumentFragment();
+			if (!filtered.length) {
+				frag.appendChild(E('div', { class: 'ios-cmdk-empty' }, ['No matches found.']));
+			} else {
+				filtered.forEach((item, i) => {
+					const row = E('button', {
+						type: 'button',
+						class: 'ios-cmdk-row' + (i === selIdx ? ' selected' : '')
+					}, [
+						E('div', { style: 'min-width:0;text-align:left' }, [
+							E('div', { class: 'ios-cmdk-label' }, [item.label]),
+							E('div', { class: 'ios-cmdk-sub' }, [item.sub || ''])
+						]),
+						E('span', { class: 'ios-cmdk-cat' }, [item.cat])
+					]);
+					row.addEventListener('click', () => runSelected(item));
+					frag.appendChild(row);
+				});
+			}
+			listEl.replaceChildren(frag);
+		};
+
+		input.addEventListener('input', () => { selIdx = 0; renderList(); });
+		input.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Escape') { overlay.remove(); }
+			else if (ev.key === 'ArrowDown') { ev.preventDefault(); selIdx = (selIdx + 1) % Math.max(1, filtered.length); renderList(); }
+			else if (ev.key === 'ArrowUp') { ev.preventDefault(); selIdx = (selIdx - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length); renderList(); }
+			else if (ev.key === 'Enter') { ev.preventDefault(); runSelected(filtered[selIdx]); }
+		});
+
+		const overlay = E('div', { id: 'ios-cmdk-overlay', class: 'ios-cmdk-overlay' }, [
+			E('div', { class: 'ios-cmdk-box' }, [
+				E('div', { class: 'ios-cmdk-head' }, [input]),
+				listEl
+			])
+		]);
+		overlay.addEventListener('click', (ev) => { if (ev.target === overlay) overlay.remove(); });
+		document.body.appendChild(overlay);
+		renderList();
+		input.focus();
+
+		const now = Date.now();
+		if (!this._cachedDevsAt || now - this._cachedDevsAt > 30000) {
+			callPaletteDevices().then((res) => {
+				this._cachedDevsAt = Date.now();
+				this._cachedDevs = (res?.devices || []).map((d) => ({
+					cat: d.online ? 'Online' : 'Device',
+					label: `${d.name} · ${d.ip}`,
+					sub: `${d.mac} · ${d.band}`,
+					href: L.url('admin/ios/topology') + '#devices'
+				}));
+				if (document.body.contains(overlay)) {
+					this._cachedDevs.forEach((d) => entries.push(d));
+					renderList();
+				}
+			}).catch(() => {});
+		}
 	}
 });

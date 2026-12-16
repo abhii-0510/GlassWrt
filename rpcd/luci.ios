@@ -485,21 +485,52 @@ function syncMonthlyUsage(pn, forceFlash) {
 	};
 }
 
+const RING_FILE = '/tmp/ios-telemetry-ring.json';
+
+function loadRingSamples() {
+	const raw = readfile(RING_FILE);
+	if (!raw) return [];
+	try {
+		const arr = json(raw);
+		return type(arr) == 'array' ? arr : [];
+	} catch (e) {
+		return [];
+	}
+}
+
+function recordRingSample(ts, cpus, memAvail, net) {
+	const samples = loadRingSamples();
+	const lastTs = length(samples) ? samples[length(samples) - 1][1] : 0;
+	if (ts - lastTs < 900) return samples;
+	const seq = length(samples) ? (samples[length(samples) - 1][0] + 1) : 1;
+	const netMini = {};
+	for (let k in keys(net))
+		netMini[k] = [net[k].rx_bytes || 0, net[k].tx_bytes || 0];
+	push(samples, [seq, ts, cpus, memAvail, netMini]);
+	const trimmed = length(samples) > 60 ? slice(samples, length(samples) - 60) : samples;
+	writefile(RING_FILE, sprintf('%J', trimmed));
+	return trimmed;
+}
+
 const methods = {
 	telemetry: {
 		call: function() {
 			const pn = parsePortsAndNet();
 			const monthly = syncMonthlyUsage(pn, false);
+			const ts = nowMs();
+			const cpus = parseProcStat();
+			const mem = parseMemInfo();
+			recordRingSample(ts, cpus, mem.available, pn.net);
 			const loadRaw = trim(readfile('/proc/loadavg') ?? '');
 			const loadParts = split(loadRaw, /[ \t]+/);
 			const uptimeRaw = trim(readfile('/proc/uptime') ?? '');
 			const uptimeParts = split(uptimeRaw, /[ \t]+/);
 			return {
-				ts: nowMs(),
+				ts,
 				hostname: trim(readfile('/proc/sys/kernel/hostname') ?? 'OpenWrt'),
 				model: trim(readfile('/tmp/sysinfo/model') ?? ''),
-				cpus: parseProcStat(),
-				memory: parseMemInfo(),
+				cpus,
+				memory: mem,
 				thermal: parseThermal(),
 				conntrack: {
 					count: readNum('/proc/sys/net/netfilter/nf_conntrack_count') ?? 0,
@@ -512,6 +543,19 @@ const methods = {
 				net: pn.net,
 				ports: pn.ports
 			};
+		}
+	},
+
+	telemetry_history: {
+		call: function() {
+			let samples = loadRingSamples();
+			if (!length(samples)) {
+				const pn = parsePortsAndNet();
+				const cpus = parseProcStat();
+				const mem = parseMemInfo();
+				samples = recordRingSample(nowMs(), cpus, mem.available, pn.net);
+			}
+			return { samples };
 		}
 	},
 

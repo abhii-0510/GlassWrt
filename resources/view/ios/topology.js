@@ -119,19 +119,21 @@ return view.extend({
 			}
 		});
 
+		const wiredMacs = wifiRes?.wired_macs || {};
 		const clientsByMac = {};
 		const leases = leasesRes?.dhcp_leases || [];
 		leases.forEach((l) => {
 			const mac = (l.macaddr || '').toUpperCase();
 			if (!mac) return;
 			const u = usageByMac[mac] || usageByIp[l.ipaddr] || { rx: 0, tx: 0 };
+			const wiredPort = wiredMacs[mac] || null;
 			clientsByMac[mac] = {
 				mac,
 				ip: l.ipaddr || '—',
 				name: l.hostname || hosthints?.getHostnameByMACAddr?.(mac) || mac,
-				type: 'wired',
-				band: 'Wired',
-				ssid: 'Ethernet / LAN',
+				type: wiredPort ? 'wired' : 'offline',
+				band: wiredPort ? 'Wired' : 'Offline',
+				ssid: wiredPort ? `Ethernet (${wiredPort})` : 'Sleeping / Disconnected',
 				rssi: null,
 				rx: u.rx,
 				tx: u.tx,
@@ -173,8 +175,8 @@ return view.extend({
 
 		const allClients = Object.values(clientsByMac).sort((a, b) => {
 			if (a.type !== b.type) {
-				const rank = { '5g': 0, '2g': 1, 'wired': 2 };
-				return (rank[a.type] ?? 3) - (rank[b.type] ?? 3);
+				const rank = { '5g': 0, '2g': 1, 'wired': 2, 'offline': 3 };
+				return (rank[a.type] ?? 4) - (rank[b.type] ?? 4);
 			}
 			return (b.rx + b.tx) - (a.rx + a.tx);
 		});
@@ -182,13 +184,15 @@ return view.extend({
 		const cnt5 = allClients.filter((c) => c.type === '5g').length;
 		const cnt2 = allClients.filter((c) => c.type === '2g').length;
 		const cntWired = allClients.filter((c) => c.type === 'wired').length;
+		const cntOffline = allClients.filter((c) => c.type === 'offline').length;
 
 		const seg = E('div', { class: 'ios-seg' });
 		const filters = [
 			['all', `All (${allClients.length})`],
 			['5g', `5 GHz (${cnt5})`],
 			['2g', `2.4 GHz (${cnt2})`],
-			['wired', `Wired (${cntWired})`]
+			['wired', `Wired (${cntWired})`],
+			...(cntOffline ? [['offline', `Offline (${cntOffline})`]] : [])
 		];
 
 		const searchInput = E('input', {
@@ -238,10 +242,10 @@ return view.extend({
 				const card = E('div', { class: 'ios-client-card', style: `animation-delay:${Math.min(idx, 12) * 35}ms` }, [
 					E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px' }, [
 						E('div', { style: 'display:flex;align-items:center;gap:7px;min-width:0' }, [
-							c.type !== 'wired' ? E('span', { style: 'color:var(--ios-blue);display:inline-flex;flex-shrink:0' }, [wifiSvgIcon()]) : null,
+							(c.type === '5g' || c.type === '2g') ? E('span', { style: 'color:var(--ios-blue);display:inline-flex;flex-shrink:0' }, [wifiSvgIcon()]) : null,
 							E('div', { style: 'font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, [c.name])
 						].filter(Boolean)),
-						c.rssi != null ? signalBars(c.rssi) : E('span', { class: 'badge info' }, ['LAN'])
+						c.rssi != null ? signalBars(c.rssi) : E('span', { class: `badge ${c.type === 'wired' ? 'info' : ''}` }, [c.type === 'wired' ? 'LAN' : 'Offline'])
 					]),
 					E('div', { class: 'ios-list-sub', style: 'margin-bottom:8px' }, [`${c.ip} · ${c.band} · ${c.ssid}`]),
 					E('div', { style: 'display:flex;justify-content:space-between;font-size:12px;color:var(--ios-muted)' }, [

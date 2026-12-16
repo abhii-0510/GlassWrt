@@ -244,6 +244,31 @@ function runUploadProbe(family) {
 	};
 }
 
+function getWiredMacs() {
+	const wiredPorts = {};
+	for (let ifname in (lsdir('/sys/class/net/br-lan/brif') ?? [])) {
+		if (match(ifname, /^(phy|wlan|ath|ra)/)) continue;
+		const st = trim(readfile(`/sys/class/net/${ifname}/operstate`) ?? '');
+		if (st != 'up') continue;
+		const pRaw = trim(readfile(`/sys/class/net/br-lan/brif/${ifname}/port_no`) ?? '');
+		const pNum = hex(pRaw);
+		if (pNum > 0) wiredPorts[pNum] = ifname;
+	}
+	if (!length(keys(wiredPorts))) return {};
+	const wiredMacs = {};
+	const p = popen('brctl showmacs br-lan 2>/dev/null', 'r');
+	const out = p ? p.read('all') : '';
+	if (p) p.close();
+	for (let line in slice(split(out, '\n'), 1)) {
+		const f = split(trim(line), /[ \t]+/);
+		if (length(f) >= 4 && f[2] == 'no') {
+			const pn = int(f[0]);
+			if (wiredPorts[pn]) wiredMacs[uc(f[1])] = wiredPorts[pn];
+		}
+	}
+	return wiredMacs;
+}
+
 function getWifiClients() {
 	const radios = [];
 	const clients = [];
@@ -667,7 +692,9 @@ const methods = {
 
 	wifi_clients: {
 		call: function() {
-			return getWifiClients();
+			const wc = getWifiClients();
+			wc.wired_macs = getWiredMacs();
+			return wc;
 		}
 	},
 
@@ -1001,6 +1028,7 @@ const methods = {
 			});
 
 			const wifiData = getWifiClients();
+			const wiredMacs = getWiredMacs();
 			const wifiByMac = {};
 			for (let wc in (wifiData.clients || []))
 				wifiByMac[uc(wc.mac)] = wc;
@@ -1015,19 +1043,20 @@ const methods = {
 			for (let mac in keys(allMacs)) {
 				if (!match(mac, /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/)) continue;
 				const wc = wifiByMac[mac];
+				const wiredPort = wiredMacs[mac];
 				const st = staticHosts[mac];
 				const ls = leases[mac];
 				const ar = arp[mac];
 				const ip = st?.ip || ls?.ip || ar?.ip || '—';
 				const name = st?.name || ls?.name || mac;
-				const online = !!wc || (ar && ar.flags != '0x0');
+				const online = !!wc || !!wiredPort;
 				push(devices, {
 					mac,
 					ip,
 					name,
 					online,
-					band: wc ? wc.band : 'Wired',
-					ssid: wc ? wc.ssid : 'Ethernet / LAN',
+					band: wc ? wc.band : (wiredPort ? 'Wired' : 'Offline'),
+					ssid: wc ? wc.ssid : (wiredPort ? `Ethernet (${wiredPort})` : 'Cached Lease'),
 					signal: wc ? wc.signal : null,
 					rx_rate: wc ? wc.rx_rate : null,
 					tx_rate: wc ? wc.tx_rate : null,
